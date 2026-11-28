@@ -7,10 +7,11 @@
  */
 (function () {
   class ApiError extends Error {
-    constructor(status, message) {
+    constructor(status, message, data) {
       super(message);
       this.name = "ApiError";
       this.status = status;
+      this.data = data || null; // full parsed error body (e.g. per-file failures)
     }
   }
 
@@ -48,7 +49,7 @@
 
     if (!resp.ok) {
       const msg = (data && data.error && data.error.message) || "Request failed (" + resp.status + ").";
-      throw new ApiError(resp.status, msg);
+      throw new ApiError(resp.status, msg, data);
     }
     return data;
   }

@@ -45,9 +45,10 @@ def create_app(overrides: dict | None = None) -> Flask:
     db.init_app(app)
     csrf.init_app(app)
 
-    from . import auth, dashboard
+    from . import auth, dashboard, uploads
     app.register_blueprint(auth.bp)
     app.register_blueprint(dashboard.bp)
+    app.register_blueprint(uploads.bp)
 
     @app.context_processor
     def inject_user():

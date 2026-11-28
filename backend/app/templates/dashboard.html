@@ -2,7 +2,8 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1>Welcome, {{ user.name }}</h1>
-<p class="muted">Upload your syllabus or question papers, generate a quiz, and track weak topics. (Upload arrives in Stage 2.)</p>
+<p class="muted">Upload your syllabus or question papers, generate a quiz, and track weak topics.</p>
+<p><a class="btn btn-primary" href="{{ url_for('uploads.upload_page') }}">Upload material</a></p>
 <div class="stat-grid">
   <div class="card stat"><span class="stat-num">{{ stats.quizzes }}</span><span>Saved quizzes</span></div>
   <div class="card stat"><span class="stat-num">{{ stats.attempts }}</span><span>Attempts</span></div>
