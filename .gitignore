@@ -1,0 +1,14 @@
+.env
+backend/.env
+uploads/
+backend/uploads/
+__pycache__/
+*.pyc
+venv/
+.venv/
+.idea/
+.vscode/
+*.bak
+*.log
+*.db
+*.sqlite3
