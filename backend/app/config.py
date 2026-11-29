@@ -50,10 +50,23 @@ class Config:
     WTF_CSRF_TIME_LIMIT = 60 * 60 * 8  # token valid 8h
     WTF_CSRF_HEADERS = ["X-CSRFToken", "X-CSRF-Token"]
 
+    # Topic classification (single source of truth: the constants at the top of this file)
+    STRONG_THRESHOLD = STRONG_THRESHOLD
+    AVERAGE_THRESHOLD = AVERAGE_THRESHOLD
+
     # AI provider (Stage 3+)
     AI_API_KEY = os.environ.get("AI_API_KEY", "")
     AI_API_BASE_URL = os.environ.get("AI_API_BASE_URL", "https://api.openai.com/v1")
     AI_MODEL = os.environ.get("AI_MODEL", "gpt-4o-mini")
+
+    AI_TIMEOUT_SEC = _int("AI_TIMEOUT_SEC", 90)        # read timeout per provider call
+    AI_MAX_RETRIES = _int("AI_MAX_RETRIES", 2)         # extra tries when the model returns bad JSON
+    AI_JSON_MODE = _bool("AI_JSON_MODE", "1")          # ask for response_format=json_object
+    AI_IMAGE_MAX_SIDE = _int("AI_IMAGE_MAX_SIDE", 1600)  # images are downscaled again before sending
+    AI_BATCH_SIZE = _int("AI_BATCH_SIZE", 4)           # images per provider call (fewer calls = cheaper)
+    GEN_BATCH_SIZE = _int("GEN_BATCH_SIZE", 10)        # questions written per provider call
+    ANALYZE_RATE_LIMIT = _int("ANALYZE_RATE_LIMIT", 10)
+    ANALYZE_RATE_WINDOW_SEC = _int("ANALYZE_RATE_WINDOW_SEC", 3600)
 
     # Uploads (Stage 2+)
     UPLOAD_DIR = os.environ.get("UPLOAD_DIR", "uploads")

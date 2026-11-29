@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}New quiz{% endblock %}
+{% block content %}
+<div id="new-root" data-min="{{ min_q }}" data-max="{{ max_q }}">
+  <h1>Create a quiz</h1>
+  <p class="muted">Pick the topics, how hard it should be and how many questions you want. The AI writes the
+    questions from your topics; they are checked automatically before the quiz is saved.</p>
+
+  <p id="new-loading" class="muted" role="status">Loading your topics…</p>
+  <div id="new-error" class="alert alert-error" role="alert" hidden></div>
+
+  <form id="new-form" class="card" hidden novalidate>
+    <section>
+      <div class="topics-head">
+        <h2>1. Topics <span id="topic-count" class="muted small"></span></h2>
+        <div class="topics-tools">
+          <button type="button" class="btn btn-secondary btn-small" id="sel-all">Select all</button>
+          <button type="button" class="btn btn-secondary btn-small" id="sel-none">Select none</button>
+        </div>
+      </div>
+      <div id="topic-groups"></div>
+    </section>
+
+    <fieldset class="field-group">
+      <legend>2. Difficulty</legend>
+      <label class="choice"><input type="radio" name="difficulty" value="easy"> Easy <span class="muted small">recall of facts and definitions</span></label>
+      <label class="choice"><input type="radio" name="difficulty" value="medium"> Medium <span class="muted small">apply and compare concepts</span></label>
+      <label class="choice"><input type="radio" name="difficulty" value="hard"> Hard <span class="muted small">multi-step reasoning, edge cases</span></label>
+      <label class="choice"><input type="radio" name="difficulty" value="mixed" checked> Mixed <span class="muted small">about 30% easy, 40% medium, 30% hard</span></label>
+    </fieldset>
+
+    <section class="field-group">
+      <h2>3. Number of questions</h2>
+      <div class="count-row">
+        <input type="range" id="count-range" min="{{ min_q }}" max="{{ max_q }}" value="10" aria-label="Number of questions">
+        <input type="number" id="count" min="{{ min_q }}" max="{{ max_q }}" value="10" inputmode="numeric" aria-label="Number of questions (number)">
+      </div>
+      <p class="muted small" id="count-hint"></p>
+    </section>
+
+    <section class="field-group">
+      <h2>4. Name <span class="muted small">(optional)</span></h2>
+      <input type="text" id="title" maxlength="200" placeholder="Leave empty to name it after the topics">
+    </section>
+
+    <div class="actions">
+      <button type="submit" class="btn btn-primary" id="generate">Generate quiz</button>
+      <a class="btn btn-secondary" href="{{ url_for('uploads.upload_page') }}">Back to upload</a>
+    </div>
+    <div id="gen-msg" class="zone-msg" role="status" aria-live="polite"></div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/quiz_new.js') }}"></script>{% endblock %}

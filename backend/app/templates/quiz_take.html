@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Quiz{% endblock %}
+{% block content %}
+<div id="take-root" data-quiz-id="{{ quiz_id }}">
+  <p id="take-loading" class="muted" role="status">Loading quiz…</p>
+  <div id="take-error" class="alert alert-error" role="alert" hidden></div>
+
+  <section class="card" id="start-card" hidden>
+    <h1 id="quiz-title"></h1>
+    <p class="muted" id="quiz-meta"></p>
+    <label class="choice"><input type="checkbox" id="use-timer"> Use a timer</label>
+    <div id="timer-row" hidden>
+      <label for="timer-min">Minutes</label>
+      <input type="number" id="timer-min" min="1" max="300" value="10" inputmode="numeric">
+      <p class="muted small">When time runs out, your answers so far are submitted automatically.</p>
+    </div>
+    <div class="actions"><button type="button" class="btn btn-primary" id="start-btn">Start quiz</button></div>
+  </section>
+
+  <div id="quiz-ui" class="quiz-layout" hidden>
+    <section class="card quiz-main">
+      <div class="quiz-top">
+        <span id="q-pos" class="muted"></span>
+        <span id="timer" class="timer" hidden role="timer"></span>
+      </div>
+      <p id="q-tags" class="small muted"></p>
+      <h2 id="q-text" class="q-text"></h2>
+      <div id="q-options" role="radiogroup" aria-labelledby="q-text"></div>
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" id="prev">Previous</button>
+        <button type="button" class="btn btn-secondary" id="next">Next</button>
+        <button type="button" class="btn btn-secondary" id="clear">Clear answer</button>
+        <button type="button" class="btn btn-primary push-right" id="submit-btn">Submit quiz</button>
+      </div>
+    </section>
+    <aside class="card quiz-nav" aria-label="Question navigator">
+      <h2>Questions</h2>
+      <div id="nav-grid" class="nav-grid"></div>
+      <p class="small muted"><span class="dot dot-answered"></span> answered <span class="dot dot-current"></span> current</p>
+      <p id="answered-count" class="small"></p>
+    </aside>
+  </div>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Submit quiz?</h2>
+    <p id="confirm-text"></p>
+    <div class="actions">
+      <button type="button" class="btn btn-secondary" id="confirm-cancel">Keep working</button>
+      <button type="button" class="btn btn-primary" id="confirm-ok">Submit</button>
+    </div>
+    <p id="submit-error" class="zone-msg error" role="alert"></p>
+  </dialog>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/quiz_take.js') }}"></script>{% endblock %}

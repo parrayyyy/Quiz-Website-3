@@ -16,6 +16,7 @@
       <nav aria-label="Main">
         <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
         <a href="{{ url_for('uploads.upload_page') }}">Upload</a>
+        <a href="{{ url_for('quizzes.new_page') }}">New quiz</a>
         <form class="inline" method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="link-btn">Sign out ({{ current_user.name }})</button>

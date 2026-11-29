@@ -6,6 +6,7 @@ from datetime import datetime
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlalchemy.dialects.mysql import LONGTEXT
 
 db = SQLAlchemy()
 
@@ -46,6 +47,22 @@ class Topic(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     __table_args__ = (
         UniqueConstraint("user_id", "unit", "name", name="uq_topics_user_unit_name"),
+    )
+
+
+class Analysis(db.Model):
+    """Result of one AI analysis run (Stage 3). result_json = validated extraction (topics, sample
+    questions, per-image status). confirmed_json = what the user kept/renamed on the review screen."""
+    __tablename__ = "analyses"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"),
+                        nullable=False, index=True)
+    mode = db.Column(db.String(10), nullable=False)  # 'syllabus' | 'questions' | 'both'
+    result_json = db.Column(db.Text().with_variant(LONGTEXT, "mysql"), nullable=False)
+    confirmed_json = db.Column(db.Text().with_variant(LONGTEXT, "mysql"), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (
+        CheckConstraint("mode IN ('syllabus','questions','both')", name="ck_analyses_mode"),
     )
 
 

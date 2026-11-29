@@ -34,8 +34,11 @@ Each goes in its own box. Images are uploaded as soon as you drop them.</p>
 
 <section class="card next-card">
   <h2>Next step</h2>
-  <p class="muted">Topic analysis and quiz generation are added in the next stages.</p>
-  <button class="btn btn-primary" type="button" disabled>Analyze my material</button>
+  <p class="muted">The AI reads your images and lists the topics it finds. You review and correct them before any quiz is made.</p>
+  <p class="muted small"><strong>Privacy:</strong> your images are sent to the configured AI provider for analysis.
+    Don't upload anything you aren't comfortable sharing with it.</p>
+  <button class="btn btn-primary" type="button" id="analyze-btn" disabled>Analyze my material</button>
+  <div class="zone-msg" id="analyze-msg" role="status" aria-live="polite"></div>
 </section>
 {% endblock %}
 

@@ -43,7 +43,56 @@
     return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
   }
 
+  /* ---------------------------------------------------------- analyze */
+  let analyzing = false;
+
+  function updateAnalyzeButton() {
+    const btn = document.getElementById("analyze-btn");
+    if (!btn) return;
+    const total = state.syllabus.length + state.questions.length;
+    btn.disabled = analyzing || total === 0;
+  }
+
+  async function analyze() {
+    if (analyzing) return;
+    const btn = document.getElementById("analyze-btn");
+    const msg = document.getElementById("analyze-msg");
+    analyzing = true;
+    btn.textContent = "Analyzing…";
+    btn.classList.add("loading");
+    updateAnalyzeButton();
+    msg.className = "zone-msg info";
+    msg.textContent = "Reading your images with AI. This can take up to a minute. Keep this tab open.";
+    try {
+      const res = await api("/api/analyze", { method: "POST", json: {} });
+      window.location.href = res.redirect;
+      return; // leave the button in its busy state while the browser navigates
+    } catch (err) {
+      msg.textContent = "";
+      msg.className = "zone-msg error";
+      msg.appendChild(Object.assign(document.createElement("p"), { textContent: err.message }));
+      const bad = (err.data && err.data.error && err.data.error.images) || [];
+      if (bad.length) {
+        const ul = document.createElement("ul");
+        bad.forEach((im) => {
+          const li = document.createElement("li");
+          const strong = document.createElement("strong");
+          strong.textContent = im.name + ": ";
+          li.appendChild(strong);
+          li.appendChild(document.createTextNode(im.status === "ok" ? "read, but nothing usable found" : im.reason));
+          ul.appendChild(li);
+        });
+        msg.appendChild(ul);
+      }
+    }
+    analyzing = false;
+    btn.textContent = "Analyze my material";
+    btn.classList.remove("loading");
+    updateAnalyzeButton();
+  }
+
   function render(zone) {
+    updateAnalyzeButton();
     const items = state[zone];
     $(zone, "count").textContent = items.length + " / " + limits.max_files + " images";
     $(zone, "rules").textContent =
@@ -195,6 +244,7 @@
 
   async function init() {
     ZONES.forEach(wire);
+    document.getElementById("analyze-btn").addEventListener("click", analyze);
     try {
       const data = await api("/api/uploads");
       limits = data.limits || limits;

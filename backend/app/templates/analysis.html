@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Review topics{% endblock %}
+{% block content %}
+<div id="analysis-root" data-analysis-id="{{ analysis_id }}">
+  <h1>Review detected topics</h1>
+  <p class="muted">This is what the AI found in your images. <strong>Check it before continuing</strong>: untick topics
+    you don't want and fix any names that were misread. Nothing is saved until you press <em>Save topics</em>.</p>
+
+  <p id="analysis-loading" class="muted" role="status">Loading…</p>
+  <div id="analysis-error" class="alert alert-error" role="alert" hidden></div>
+
+  <section class="card" id="images-card" hidden>
+    <h2>Your images</h2>
+    <ul id="image-list" class="image-list"></ul>
+  </section>
+
+  <section class="card" id="topics-card" hidden>
+    <div class="topics-head">
+      <h2>Topics <span id="topic-count" class="muted small"></span></h2>
+      <div class="topics-tools">
+        <button type="button" class="btn btn-secondary btn-small" id="select-all">Select all</button>
+        <button type="button" class="btn btn-secondary btn-small" id="select-none">Select none</button>
+      </div>
+    </div>
+    <div id="topic-groups"></div>
+    <div class="actions">
+      <button type="button" class="btn btn-primary" id="save-topics">Save topics</button>
+      <a class="btn btn-secondary" href="{{ url_for('uploads.upload_page') }}">Back to upload</a>
+    </div>
+    <div id="save-msg" class="zone-msg" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="questions-card" hidden>
+    <details>
+      <summary id="q-summary"></summary>
+      <p class="muted small">These are used later to match the style of your question paper.</p>
+      <ol id="q-list" class="q-list"></ol>
+    </details>
+  </section>
+
+  <section class="card next-card">
+    <h2>Next step</h2>
+    <p class="muted" id="next-hint">Save your topics first, then choose the difficulty and number of questions.</p>
+    <a class="btn btn-primary" id="configure-link" href="{{ url_for('quizzes.new_page', analysis_id=analysis_id) }}" hidden>Create a quiz from these topics</a>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/analysis.js') }}"></script>
+{% endblock %}

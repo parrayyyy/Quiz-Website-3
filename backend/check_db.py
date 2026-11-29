@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, inspect, text
 from app.config import Config  # also validates SECRET_KEY / DB_URL are set
 
 EXPECTED = {"users", "uploads", "topics", "quizzes", "quiz_topics",
-            "questions", "attempts", "attempt_answers", "revisit_items"}
+            "questions", "attempts", "attempt_answers", "revisit_items", "analyses"}
 
 url = Config.SQLALCHEMY_DATABASE_URI
 safe_url = url.split("@")[-1] if "@" in url else url
@@ -21,9 +21,9 @@ try:
     missing = EXPECTED - tables
     if missing:
         print("2. PROBLEM - missing tables:", ", ".join(sorted(missing)))
-        print("   Fix: run  mysql -u root -p < schema.sql  and read its output for errors.")
+        print("   Fix: for 'analyses' run migrations/stage3.sql; otherwise run schema.sql and read its output for errors.")
         sys.exit(1)
-    print("2. All 9 tables exist.")
+    print(f"2. All {len(EXPECTED)} tables exist.")
     with engine.connect() as conn:
         print("3. users row count:", conn.execute(text("SELECT COUNT(*) FROM users")).scalar())
     print("\nDatabase looks fine. The 500 is coming from somewhere else - run the app and paste the terminal output.")

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Result{% endblock %}
+{% block content %}
+<div id="attempt-root" data-attempt-id="{{ attempt_id }}">
+  <p id="att-loading" class="muted" role="status">Loading result…</p>
+  <div id="att-error" class="alert alert-error" role="alert" hidden></div>
+
+  <section class="card" id="score-card" hidden>
+    <h1 id="att-title"></h1>
+    <p class="score-big"><span id="att-score"></span> <span id="att-pct" class="muted"></span></p>
+    <p class="muted" id="att-meta"></p>
+    <label class="choice"><input type="checkbox" id="unanswered-wrong" checked>
+      Count unanswered questions as wrong <span class="muted small">(affects the topic analysis below)</span></label>
+    <div class="actions">
+      <a class="btn btn-secondary" id="retake" href="#">Retake this quiz</a>
+      <a class="btn btn-primary" href="{{ url_for('quizzes.new_page') }}">Create another quiz</a>
+    </div>
+  </section>
+
+  <section class="card" id="topics-card" hidden>
+    <h2>Topic-wise performance</h2>
+    <p class="muted small" id="legend"></p>
+    <div class="chart-box"><canvas id="topic-chart" role="img" aria-label="Accuracy per topic"></canvas></div>
+    <div class="table-wrap">
+      <table class="topic-table">
+        <thead><tr><th scope="col">Topic</th><th scope="col">Correct</th><th scope="col">Wrong</th><th scope="col">Unanswered</th>
+          <th scope="col">Accuracy</th><th scope="col">Level</th></tr></thead>
+        <tbody id="topic-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="focus-card" hidden>
+    <h2>Focus on these topics</h2>
+    <p class="muted small">Weakest first. Revise these before your next attempt.</p>
+    <ol id="focus-list" class="focus-list"></ol>
+    <p id="focus-none" class="muted" hidden>Nothing to focus on: every topic in this quiz is Strong. Try a harder quiz.</p>
+  </section>
+
+  <section id="review" hidden>
+    <div class="review-head">
+      <h2>Review</h2>
+      <div class="filters" role="group" aria-label="Filter questions">
+        <button type="button" class="chip active" data-filter="all">All <span class="chip-n"></span></button>
+        <button type="button" class="chip" data-filter="wrong">Wrong <span class="chip-n"></span></button>
+        <button type="button" class="chip" data-filter="skipped">Unanswered <span class="chip-n"></span></button>
+        <button type="button" class="chip" data-filter="right">Correct <span class="chip-n"></span></button>
+      </div>
+    </div>
+    <p id="review-empty" class="muted" hidden>No questions in this filter.</p>
+    <div id="review-list"></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vendor/chart.umd.js') }}"></script>
+<script src="{{ url_for('static', filename='js/attempt.js') }}"></script>
+{% endblock %}
