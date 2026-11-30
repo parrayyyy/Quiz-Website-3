@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Library{% endblock %}
+{% block content %}
+<h1>Quiz library</h1>
+<p class="muted">Every quiz you generate is saved here, grouped by unit. Search by title, unit or topic name.</p>
+
+<section class="card">
+  <div class="search-row">
+    <div class="search-field">
+      <label for="lib-q">Search</label>
+      <input type="text" id="lib-q" maxlength="100" placeholder="e.g. linked lists, unit 2" autocomplete="off">
+    </div>
+    <div class="search-field">
+      <label for="lib-topic">Topic</label>
+      <select id="lib-topic"><option value="">All topics</option></select>
+    </div>
+  </div>
+  <p id="lib-count" class="muted small" role="status" aria-live="polite"></p>
+</section>
+
+<div id="lib-error" class="alert alert-error" role="alert" hidden></div>
+<p id="lib-loading" class="muted" role="status">Loading…</p>
+<div id="lib-groups"></div>
+<p id="lib-empty" class="card muted" hidden></p>
+
+<dialog id="del-dialog" aria-labelledby="del-title">
+  <h2 id="del-title">Delete this quiz?</h2>
+  <p id="del-text"></p>
+  <div class="actions">
+    <button type="button" class="btn btn-secondary" id="del-cancel">Keep it</button>
+    <button type="button" class="btn btn-danger" id="del-ok">Delete quiz</button>
+  </div>
+  <p id="del-err" class="zone-msg error" role="alert"></p>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/library.js') }}"></script>{% endblock %}

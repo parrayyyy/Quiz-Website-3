@@ -146,6 +146,13 @@
     const skipped = data.overall.unanswered;
     $("att-meta").textContent = [skipped ? skipped + " not answered" : "", dur(data.time_taken)].filter(Boolean).join(" · ");
     $("retake").href = "/quiz/" + data.quiz_id;
+    const note = $("revisit-note");
+    note.textContent = "";
+    if (data.revisit_active) {
+      note.appendChild(document.createTextNode("Wrong answers are saved to your Revisit list (" + data.revisit_active + " active). "));
+      note.appendChild(el("a", { text: "Practise them", attrs: { href: "/revisit" } }));
+      note.hidden = false;
+    }
     $("unanswered-wrong").checked = data.count_unanswered_as_wrong;
     $("score-card").hidden = false;
     renderTopics();

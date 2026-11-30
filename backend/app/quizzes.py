@@ -13,7 +13,7 @@ import random
 from flask import Blueprint, current_app, jsonify, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import ai, analytics, generation as gen
+from . import ai, analytics, generation as gen, revisit
 from .extraction import clip, norm
 from .models import Analysis, Attempt, AttemptAnswer, Question, Quiz, QuizTopic, Topic, db
 from .utils import current_user, error, get_owned_or_404, limiter, login_required
@@ -248,6 +248,9 @@ def submit_attempt(quiz_id: int):
             return error("Each answer must be 0, 1, 2, 3 or null.", 400)
         chosen[qid] = value
 
+    flag = data.get("count_unanswered_as_wrong", True)
+    if not isinstance(flag, bool):
+        return error("count_unanswered_as_wrong must be true or false.", 400)
     taken = data.get("time_taken")
     taken = min(max(taken, 0), MAX_TIME_TAKEN) if _is_int(taken) else None
     score = sum(1 for q in questions if chosen.get(q.id) == q.correct_index)
@@ -257,7 +260,16 @@ def submit_attempt(quiz_id: int):
     db.session.add_all(AttemptAnswer(attempt_id=attempt.id, question_id=q.id, selected_index=chosen.get(q.id),
                                      is_correct=chosen.get(q.id) == q.correct_index) for q in questions)
     db.session.commit()
-    return jsonify({"attempt_id": attempt.id, "score": score, "total": len(questions),
+    # Wrong answers go to the Revisit list; blanks too when "count unanswered as wrong" is on.
+    wrong = [q.id for q in questions if (chosen.get(q.id) is not None and chosen.get(q.id) != q.correct_index)
+             or (flag and chosen.get(q.id) is None)]
+    try:
+        added = revisit.record_wrong(current_user().id, wrong)
+    except SQLAlchemyError:
+        db.session.rollback()
+        current_app.logger.exception("Could not update the revisit list (the attempt itself was saved)")
+        added = 0
+    return jsonify({"attempt_id": attempt.id, "score": score, "total": len(questions), "revisit_added": added,
                     "redirect": url_for("quizzes.attempt_page", attempt_id=attempt.id)}), 201
 
 
@@ -305,4 +317,5 @@ def get_attempt(attempt_id: int):
                     "created_at": attempt.created_at.isoformat() + "Z", "questions": items,
                     "count_unanswered_as_wrong": unanswered_wrong,
                     "overall": analytics.overall(items, unanswered_wrong), "topics": stats, "focus": focus,
-                    "thresholds": {"strong": round(strong * 100), "average": round(average * 100)}})
+                    "thresholds": {"strong": round(strong * 100), "average": round(average * 100)},
+                    "revisit_active": revisit.active_count(attempt.user_id)})

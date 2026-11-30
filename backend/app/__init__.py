@@ -45,22 +45,25 @@ def create_app(overrides: dict | None = None) -> Flask:
     db.init_app(app)
     csrf.init_app(app)
 
-    from . import analysis, auth, dashboard, quizzes, uploads
+    from . import analysis, auth, dashboard, library, quizzes, revisit, uploads
     app.register_blueprint(auth.bp)
     app.register_blueprint(dashboard.bp)
     app.register_blueprint(uploads.bp)
     app.register_blueprint(analysis.bp)
     app.register_blueprint(quizzes.bp)
+    app.register_blueprint(library.bp)
+    app.register_blueprint(revisit.bp)
 
     @app.context_processor
     def inject_user():
         # If the database is the thing that failed, the error page must still render.
         try:
-            return {"current_user": current_user()}
+            user = current_user()
+            return {"current_user": user, "revisit_count": revisit.active_count(user.id) if user else 0}
         except Exception:
             app.logger.exception("current_user() failed while rendering a page")
             db.session.rollback()
-            return {"current_user": None}
+            return {"current_user": None, "revisit_count": 0}
 
     # ---- error handlers ----
     def respond(status: int, message: str):

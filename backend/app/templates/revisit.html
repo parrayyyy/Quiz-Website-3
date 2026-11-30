@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Revisit{% endblock %}
+{% block content %}
+<div id="revisit-root" data-max="{{ max_session }}">
+  <h1>Revisit list</h1>
+  <p class="muted">Questions you got wrong (or skipped) are collected here. Practise them again: a correct answer marks the
+    question <strong>resolved</strong>. Resolved questions are kept, with their history, in case you want them back.</p>
+
+  <p id="rv-loading" class="muted" role="status">Loading…</p>
+  <div id="rv-error" class="alert alert-error" role="alert" hidden></div>
+
+  <div id="list-view" hidden>
+    <section class="card">
+      <div class="review-head">
+        <h2 id="rv-summary">Your questions</h2>
+        <div class="filters" role="group" aria-label="Show">
+          <button type="button" class="chip active" data-status="active" aria-pressed="true">Active <span class="chip-n"></span></button>
+          <button type="button" class="chip" data-status="resolved" aria-pressed="false">Resolved <span class="chip-n"></span></button>
+        </div>
+      </div>
+      <div id="practice-bar" class="practice-bar">
+        <label for="pr-count">Questions per round</label>
+        <input type="number" id="pr-count" min="1" max="{{ max_session }}" value="10" inputmode="numeric">
+        <button type="button" class="btn btn-primary" id="pr-start">Practise active questions</button>
+      </div>
+      <p id="pr-msg" class="zone-msg" role="status"></p>
+    </section>
+    <div id="rv-groups"></div>
+    <p id="rv-empty" class="card muted" hidden></p>
+  </div>
+
+  <section id="practice-view" hidden>
+    <section class="card">
+      <h2 id="pv-title">Practice</h2>
+      <p class="muted small" id="pv-sub"></p>
+    </section>
+    <div id="pv-questions"></div>
+    <section class="card" id="pv-submit-card">
+      <label class="choice"><input type="checkbox" id="pv-unanswered" checked> Count unanswered questions as wrong
+        <span class="muted small">(they stay on the list and their "wrong" count goes up)</span></label>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="pv-submit">Submit answers</button>
+        <button type="button" class="btn btn-secondary" id="pv-cancel">Back to the list</button>
+      </div>
+      <p id="pv-msg" class="zone-msg" role="alert"></p>
+    </section>
+    <section class="card" id="pv-result" hidden>
+      <h2 id="pv-score"></h2>
+      <p id="pv-result-sub" class="muted"></p>
+      <div class="actions"><button type="button" class="btn btn-primary" id="pv-done">Back to the list</button></div>
+    </section>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/revisit.js') }}"></script>{% endblock %}

@@ -87,6 +87,8 @@
     $("confirm-text").textContent = a === n ? "You answered all " + n + " questions. Submit now?"
       : "You answered " + a + " of " + n + " questions. " + (n - a) + " unanswered question" + (n - a > 1 ? "s" : "") + " will not score. Submit anyway?";
     $("submit-error").textContent = "";
+    try { $("confirm-unanswered").checked = localStorage.getItem("unanswered-wrong") !== "0"; } catch (_) {}
+    $("confirm-unanswered").closest("label").hidden = a === n;  // irrelevant when everything is answered
     $("confirm-dialog").showModal();
   }
 
@@ -97,10 +99,12 @@
     $("confirm-ok").disabled = true;
     if (auto && !dlg.open) { $("confirm-title").textContent = "Time is up"; $("confirm-text").textContent = "Submitting your answers…"; dlg.showModal(); }
     const payload = {};
+    const flag = $("confirm-unanswered").checked;
+    try { localStorage.setItem("unanswered-wrong", flag ? "1" : "0"); } catch (_) {}
     quiz.questions.forEach((q) => { payload[q.id] = answers[q.id] === undefined ? null : answers[q.id]; });
     try {
       const res = await api("/api/quizzes/" + quizId + "/attempts", { method: "POST", json: {
-        answers: payload, time_taken: Math.round((Date.now() - startedAt) / 1000) } });
+        answers: payload, count_unanswered_as_wrong: flag, time_taken: Math.round((Date.now() - startedAt) / 1000) } });
       started = false; store.clear(); clearInterval(tick);
       location.href = res.redirect;
     } catch (err) {
