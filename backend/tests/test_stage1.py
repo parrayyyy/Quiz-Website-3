@@ -55,7 +55,7 @@ r = c.post("/auth/register", data={"name": "Alice", "email": "alice@example.com"
            "password": "password123", "csrf_token": token(c, "/auth/register")})
 check("2a. register redirects to dashboard", r.status_code == 302 and r.headers["Location"] == "/", r.headers.get("Location"))
 r = c.get("/")
-check("2b. dashboard loads when logged in", r.status_code == 200 and b"Welcome, Alice" in r.data)
+check("2b. dashboard loads when logged in", r.status_code == 200 and b"Hi, Alice" in r.data)
 r = c.post("/auth/logout", data={"csrf_token": token(c, "/")})
 check("2c. logout redirects to login", r.status_code == 302 and "/auth/login" in r.headers["Location"])
 r = c.post("/auth/login", data={"email": "alice@example.com", "password": "password123", "csrf_token": token(c)})

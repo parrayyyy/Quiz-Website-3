@@ -25,7 +25,7 @@
       box.textContent = "";
       if (!d.attempts.length) { box.appendChild(el("p", { cls: "muted small", text: "No attempts yet." })); return; }
       const table = el("table", { cls: "topic-table" });
-      table.appendChild(el("thead", {}, el("tr", {}, ...["Date", "Score", "Time", ""].map((h) => el("th", { text: h, attrs: { scope: "col" } })))));
+      table.appendChild(el("thead", {}, el("tr", {}, ...["Date", "Score", "Time", "Result"].map((h) => el("th", { text: h, attrs: { scope: "col" } })))));
       const body = el("tbody");
       d.attempts.forEach((a) => {
         const link = el("a", { text: "Open result", attrs: { href: "/attempts/" + a.id } });
@@ -33,7 +33,7 @@
           el("td", { text: dur(a.time_taken) }), el("td", {}, link)));
       });
       table.appendChild(body);
-      box.appendChild(el("div", { cls: "table-wrap" }, table));
+      box.appendChild(el("div", { cls: "table-wrap", attrs: { tabindex: "0", role: "region", "aria-label": "Attempt history" } }, table));
     } catch (err) { box.textContent = err.message; }
   }
 
@@ -53,9 +53,12 @@
     c.appendChild(el("p", { cls: "small", text: best }));
     const hist = el("div", { cls: "history", attrs: { hidden: "" } });
     const take = el("a", { cls: "btn btn-primary btn-small", text: q.attempts ? "Retake" : "Take quiz", attrs: { href: "/quiz/" + q.id } });
+    take.prepend(icon("play"));
     const hb = el("button", { cls: "btn btn-secondary btn-small", text: "History", attrs: { type: "button", "aria-expanded": "false" } });
+    hb.prepend(icon("clock"));
     hb.addEventListener("click", () => toggleHistory(q, hist, hb));
     const del = el("button", { cls: "btn btn-secondary btn-small danger-text", text: "Delete", attrs: { type: "button" } });
+    del.prepend(icon("trash"));
     del.addEventListener("click", () => askDelete(q));
     c.appendChild(el("div", { cls: "actions tight" }, take, hb, del));
     c.appendChild(hist);
@@ -75,8 +78,11 @@
     const groups = new Map();
     quizzes.forEach((q) => { if (!groups.has(q.unit_name)) groups.set(q.unit_name, []); groups.get(q.unit_name).push(q); });
     groups.forEach((list, unit) => {
-      const sec = el("section", { cls: "lib-group" }, el("h2", { cls: "lib-unit", text: unit + " " }, el("span", { cls: "muted small", text: "(" + plural(list.length, "quiz").replace("quizs", "quizzes") + ")" })));
-      list.forEach((q) => sec.appendChild(card(q)));
+      const h = el("h2", { cls: "lib-unit", text: unit + " " }, el("span", { cls: "muted small", text: "(" + plural(list.length, "quiz").replace("quizs", "quizzes") + ")" }));
+      h.prepend(icon("folder"));
+      const grid = el("div", { cls: "lib-grid" });
+      list.forEach((q) => grid.appendChild(card(q)));
+      const sec = el("section", { cls: "lib-group" }, h, grid);
       host.appendChild(sec);
     });
     $("lib-count").textContent = filtered ? quizzes.length + " match" + (quizzes.length === 1 ? "" : "es") : plural(quizzes.length, "quiz").replace("quizs", "quizzes") + " saved";

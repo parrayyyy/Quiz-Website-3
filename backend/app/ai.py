@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import re
+import time
 
 import requests
 from flask import current_app
@@ -106,6 +107,9 @@ def _content(data: dict) -> str:
     return content
 
 
+_TRANSIENT = (500, 502, 503, 504)
+
+
 def _looks_like_key_problem(text: str) -> bool:
     t = (text or "").lower()
     return "api key" in t or "api_key" in t or "apikey" in t
@@ -133,7 +137,8 @@ def _raise_for_status(resp: requests.Response) -> None:
         raise AIError("The AI provider's rate limit or quota was reached. Wait a few minutes "
                       "(or check your plan/billing), then try again.", 503)
     if code >= 500:
-        raise AIError("The AI provider had an internal error. Please try again in a moment.", 502)
+        raise AIError("The AI provider is overloaded or having a problem right now (it was tried several times). "
+                      "Wait a minute and try again, or switch AI_MODEL in backend/.env.", 502)
     raise AIError(f"The AI provider rejected the request (HTTP {code}). See the server log for details.", 502)
 
 
@@ -164,13 +169,30 @@ def _chat(system: str, user_text: str, image_urls: list[str], temperature: float
     if cfg["AI_JSON_MODE"]:
         payload["response_format"] = {"type": "json_object"}
 
-    resp = _send(url, headers, payload)
-    if (resp.status_code == 400 and "response_format" in payload
-            and not _looks_like_key_problem(resp.text)):  # a bad key won't be fixed by dropping JSON mode
-        # Some providers/models don't support JSON mode. Retry once without it.
-        log.warning("Provider rejected response_format; retrying without it. Body: %s", resp.text[:200])
-        payload.pop("response_format")
+    def call() -> requests.Response:
         resp = _send(url, headers, payload)
+        if (resp.status_code == 400 and "response_format" in payload
+                and not _looks_like_key_problem(resp.text)):  # a bad key won't be fixed by dropping JSON mode
+            # Some providers/models don't support JSON mode. Retry once without it.
+            log.warning("Provider rejected response_format; retrying without it. Body: %s", resp.text[:200])
+            payload.pop("response_format")
+            resp = _send(url, headers, payload)
+        return resp
+
+    # Overloaded / temporary server errors (Gemini's free tier returns 503 often) usually clear in seconds,
+    # so wait and try again. Quota (429) and bad-key errors are NOT retried: that would only burn quota.
+    resp = call()
+    for n in range(1, max(0, cfg["AI_SERVER_RETRIES"]) + 1):
+        if resp.status_code not in _TRANSIENT:
+            break
+        log.warning("AI provider returned HTTP %s (retry %d/%d): %s", resp.status_code, n, cfg["AI_SERVER_RETRIES"], resp.text[:200])
+        time.sleep(cfg["AI_RETRY_DELAY_SEC"] * n)
+        resp = call()
+    fallback = cfg.get("AI_FALLBACK_MODEL")
+    if resp.status_code in _TRANSIENT and fallback and fallback != payload["model"]:
+        log.warning("Still HTTP %s; trying fallback model %s", resp.status_code, fallback)
+        payload["model"] = fallback
+        resp = call()
     _raise_for_status(resp)
     try:
         return _content(resp.json())

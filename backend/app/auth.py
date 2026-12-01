@@ -29,12 +29,20 @@ def _fail(template: str, message: str, status: int, **ctx):
     return render_template(template, error=message, **ctx), status
 
 
+def registration_open() -> bool:
+    """Open when enabled in .env, and ALWAYS for the very first account (so a fresh install can't lock you out)."""
+    return bool(current_app.config["ALLOW_REGISTRATION"]) or User.query.count() == 0
+
+
 @bp.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "GET":
         if current_user():
             return redirect(url_for("dashboard.index"))
-        return render_template("register.html")
+        return render_template("register.html", closed=not registration_open())
+
+    if not registration_open():
+        return _fail("register.html", "New accounts are turned off on this site.", 403, closed=True)
 
     limited = rate_limit_auth("register")
     if limited:

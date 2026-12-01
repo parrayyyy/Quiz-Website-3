@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Upload{% endblock %}
 
-{% macro zone(key, title, hint) %}
+{% macro zone(key, title, hint, icon) %}
 <section class="card zone" data-zone="{{ key }}" aria-labelledby="{{ key }}-title">
   <div class="zone-head">
-    <h2 id="{{ key }}-title">{{ title }}</h2>
+    <h2 id="{{ key }}-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-{{ icon }}"/></svg>{{ title }}</h2>
     <span class="zone-count" id="{{ key }}-count">0 images</span>
   </div>
-  <p class="muted">{{ hint }}</p>
+  <p class="muted small">{{ hint }}</p>
 
   <div class="dropzone" id="{{ key }}-drop" role="button" tabindex="0"
        aria-label="{{ title }}: drag and drop images here or press Enter to browse">
+    <svg class="icon dz-icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg>
     <p class="dz-main"><strong>Drag &amp; drop images here</strong><br>or click to browse</p>
     <p class="muted small" id="{{ key }}-rules">JPG, PNG or WebP</p>
     <input type="file" id="{{ key }}-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
@@ -23,20 +24,21 @@
 {% endmacro %}
 
 {% block content %}
-<h1>Upload your material</h1>
-<p class="muted">Add photos of your <strong>syllabus</strong>, your <strong>question papers</strong>, or both.
-Each goes in its own box. Images are uploaded as soon as you drop them.</p>
+<header class="page-head">
+  <h1>Upload your material</h1>
+  <p class="muted">Add photos of your syllabus, your question papers, or both. Files upload as soon as you drop them.</p>
+</header>
 
 <div class="zone-grid">
-  {{ zone("syllabus", "Syllabus", "Topic lists, unit outlines, course contents.") }}
-  {{ zone("questions", "Questions / Question paper", "Past papers, practice questions, assignments.") }}
+  {{ zone("syllabus", "Syllabus", "Topic lists, unit outlines, course contents.", "doc") }}
+  {{ zone("questions", "Questions", "Past papers, practice questions, assignments.", "image") }}
 </div>
 
 <section class="card next-card">
-  <h2>Next step</h2>
-  <p class="muted">The AI reads your images and lists the topics it finds. You review and correct them before any quiz is made.</p>
-  <p class="muted small"><strong>Privacy:</strong> your images are sent to the configured AI provider for analysis.
-    Don't upload anything you aren't comfortable sharing with it.</p>
+  <div>
+    <h2>Ready?</h2>
+    <p class="muted small">The AI lists the topics it finds; you review them before any quiz is made. Images are sent to your AI provider.</p>
+  </div>
   <button class="btn btn-primary" type="button" id="analyze-btn" disabled>Analyze my material</button>
   <div class="zone-msg" id="analyze-msg" role="status" aria-live="polite"></div>
 </section>

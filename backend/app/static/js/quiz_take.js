@@ -87,7 +87,7 @@
     $("confirm-text").textContent = a === n ? "You answered all " + n + " questions. Submit now?"
       : "You answered " + a + " of " + n + " questions. " + (n - a) + " unanswered question" + (n - a > 1 ? "s" : "") + " will not score. Submit anyway?";
     $("submit-error").textContent = "";
-    try { $("confirm-unanswered").checked = localStorage.getItem("unanswered-wrong") !== "0"; } catch (_) {}
+    try { $("confirm-unanswered").checked = localStorage.getItem("unanswered-wrong") === "1"; } catch (_) {}
     $("confirm-unanswered").closest("label").hidden = a === n;  // irrelevant when everything is answered
     $("confirm-dialog").showModal();
   }
@@ -138,6 +138,7 @@
     }
     $("take-loading").hidden = true;
     $("quiz-title").textContent = quiz.title;
+    $("quiz-title-sr").textContent = quiz.title;
     $("quiz-meta").textContent = quiz.num_questions + " questions · " + quiz.difficulty + " · " + quiz.unit_name;
     const saved = store.load();
     if (saved && saved.startedAt) { begin(saved); return; }  // resume after refresh

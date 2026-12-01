@@ -92,11 +92,22 @@ QB, TB, QSB = make_quiz("bob@example.com", "Bob's secret quiz", "Unit 9", ["Secr
 
 # ====================================================================== A. wrong answers -> revisit
 ans = {QS1[0]: 0, QS1[1]: 1, QS1[2]: 2, QS1[3]: 0, QS1[4]: None}            # right, wrong, wrong, right, blank (QS1[5] missing -> blank)
-r = submit(alice, Q1, ans)
-check("A1. submit works and reports how many went to the revisit list", r.status_code == 201 and r.get_json()["revisit_added"] == 4, r.get_json())
+r = submit(alice, Q1, ans, count_unanswered_as_wrong=True)
+check("A1. submit with count-unanswered-as-wrong ON: reports how many went to the revisit list", r.status_code == 201 and r.get_json()["revisit_added"] == 4, r.get_json())
 it = items("alice@example.com")
-check("A2. 2 wrong + 2 blanks (default 'count unanswered as wrong') = 4 active items, times_wrong 1",
+check("A2. 2 wrong + 2 blanks (flag on) = 4 active items, times_wrong 1",
       set(it) == {QS1[1], QS1[2], QS1[4], QS1[5]} and all(v == ("active", 1) for v in it.values()), it)
+new_user("carol@example.com")
+QC, TC, QSC = make_quiz("carol@example.com", "Carol quiz", "Unit C", ["Topic C"], 4)
+carol = app.test_client(); carol.post("/auth/login", data={"email": "carol@example.com", "password": "password123", "csrf_token": token(carol)})
+r = submit(carol, QC, {QSC[0]: 0, QSC[1]: 3, QSC[2]: None})   # right, wrong, blank, (4th missing = blank); NO flag sent
+check("A2b. DEFAULT (spec 3.7): unanswered questions are NOT added to the revisit list; only the wrong one is",
+      r.get_json()["revisit_added"] == 1 and set(items("carol@example.com")) == {QSC[1]}, items("carol@example.com"))
+r = submit(carol, QC, {QSC[0]: 0, QSC[1]: 0}, count_unanswered_as_wrong=False)
+check("A2c. explicit false behaves the same as the default", r.get_json()["revisit_added"] == 0)
+r = submit(carol, QC, {QSC[0]: 0}, count_unanswered_as_wrong=True)
+check("A2d. the student chooses 'count unanswered as wrong': the 3 blanks are added (one was already listed -> its count rises)",
+      r.get_json()["revisit_added"] == 3 and set(items("carol@example.com")) == {QSC[1], QSC[2], QSC[3]} and items("carol@example.com")[QSC[1]] == ("active", 2), items("carol@example.com"))
 check("A3. correct answers are not added", QS1[0] not in it and QS1[3] not in it)
 r = submit(alice, Q2, {QS2[0]: 1, QS2[1]: None}, count_unanswered_as_wrong=False)
 check("A4. flag false: the wrong answer is added, the blanks are not", r.get_json()["revisit_added"] == 1 and set(items("alice@example.com")) - set(it) == {QS2[0]})
@@ -144,12 +155,13 @@ submit(alice, Q1, {QS1[1]: 2}, count_unanswered_as_wrong=False)
 check("B14. a resolved question answered wrong again in a quiz comes back as active (times_wrong 3)", items("alice@example.com")[QS1[1]] == ("active", 3))
 
 # ====================================================================== C. practice
-for bad in ("0", "51", "abc", "-1"):
+for bad in ("0", "101", "abc", "-1"):
     if alice.get(f"/api/revisit/session?limit={bad}").status_code != 400:
         check("C1. bad limit rejected", False, bad)
-check("C1. limit outside 1-50 or non-numeric -> 400", alice.get("/api/revisit/session?topic_id=x").status_code == 400)
+check("C1. limit outside 1-100 or non-numeric -> 400", alice.get("/api/revisit/session?topic_id=x").status_code == 400)
 d = alice.get("/api/revisit/session?limit=50").get_json()
 raw = json.dumps(d)
+check("C1b. 100 is allowed, 101 is not", alice.get("/api/revisit/session?limit=100").status_code == 200 and alice.get("/api/revisit/session?limit=101").status_code == 400)
 check("C2. session has every active question, 4 options each, and no answers", len(d["questions"]) == 5 and all(len(q["options"]) == 4 for q in d["questions"])
       and "correct_index" not in raw and "explanation" not in raw)
 check("C3. limit respected", len(alice.get("/api/revisit/session?limit=2").get_json()["questions"]) == 2)
@@ -168,10 +180,10 @@ check("C6. malformed / foreign / non-active questions -> 400 each", all(c == 400
 check("C7. ...and a rejected request changed nothing (even the valid half)", items("alice@example.com") == before_state)
 
 right_q, wrong_q, blank_q = active_ids[0], active_ids[1], active_ids[2]
-r = alice.post("/api/revisit/attempt", json={"answers": {str(right_q): 0, str(wrong_q): 3, str(blank_q): None}}, headers=H(alice))
+r = alice.post("/api/revisit/attempt", json={"answers": {str(right_q): 0, str(wrong_q): 3, str(blank_q): None}, "count_unanswered_as_wrong": True}, headers=H(alice))
 j = r.get_json()
 after = items("alice@example.com")
-check("C8. correct -> resolved (kept in DB); wrong -> stays active, times_wrong +1; blank (default) -> +1",
+check("C8. correct -> resolved (kept in DB); wrong -> stays active, times_wrong +1; blank with the flag ON -> +1",
       r.status_code == 200 and after[right_q][0] == "resolved" and after[right_q][1] == before_state[right_q][1]
       and after[wrong_q] == ("active", before_state[wrong_q][1] + 1) and after[blank_q] == ("active", before_state[blank_q][1] + 1), (before_state, after))
 check("C9. response grades each question and reveals answer + explanation only now",
@@ -179,10 +191,29 @@ check("C9. response grades each question and reveals answer + explanation only n
 b4 = items("alice@example.com")
 r = alice.post("/api/revisit/attempt", json={"answers": {str(wrong_q): None}, "count_unanswered_as_wrong": False}, headers=H(alice))
 check("C10. blank with the flag off leaves the item exactly as it was", r.status_code == 200 and items("alice@example.com")[wrong_q] == b4[wrong_q])
+r = alice.post("/api/revisit/attempt", json={"answers": {str(blank_q): None}}, headers=H(alice))
+check("C10b. DEFAULT: a blank in a practice round changes nothing (not counted as wrong unless chosen)", r.status_code == 200 and items("alice@example.com")[blank_q] == b4[blank_q])
 r = alice.post("/api/revisit/attempt", json={"answers": {str(right_q): 0}}, headers=H(alice))
 check("C11. an already-resolved question can't be practised (not in the active list) -> 400", r.status_code == 400)
 check("C12. practice needs login and CSRF", app.test_client().post("/api/revisit/attempt", json={}).status_code in (400, 401)
       and alice.post("/api/revisit/attempt", json={"answers": {str(wrong_q): 0}}).status_code == 400)
+
+# ---- revisit filters, facets, single question
+d = alice.get("/api/revisit").get_json()
+check("C14. list carries topic facets with counts (for the filter drop-down)", all({"id", "name", "unit", "count"} <= set(f) for f in d["topics"]) and sum(f["count"] for f in d["topics"]) == len(d["items"]), d["topics"])
+tid = d["items"][0]["topic_id"]
+f = alice.get(f"/api/revisit?topic={tid}").get_json()
+check("C15. topic filter returns only that topic, but the facet list still shows all topics", {i["topic_id"] for i in f["items"]} == {tid} and len(f["topics"]) == len(d["topics"]))
+check("C16. difficulty filter: all seeded questions are 'easy', so 'hard' is empty", len(alice.get("/api/revisit?difficulty=easy").get_json()["items"]) == len(d["items"]) and alice.get("/api/revisit?difficulty=hard").get_json()["items"] == [])
+check("C17. bad topic / difficulty values -> 400", alice.get("/api/revisit?topic=x").status_code == 400 and alice.get("/api/revisit?difficulty=insane").status_code == 400)
+one = d["items"][0]["question_id"]
+s1 = alice.get(f"/api/revisit/session?question_id={one}").get_json()["questions"]
+check("C18. practise ONE question: session of exactly that question, no answers inside", [q["id"] for q in s1] == [one] and "correct_index" not in json.dumps(s1))
+check("C19. a resolved / foreign question gives an empty session; bad id -> 400",
+      alice.get(f"/api/revisit/session?question_id={right_q}").get_json()["questions"] == [] and bob.get(f"/api/revisit/session?question_id={one}").get_json()["questions"] == []
+      and alice.get("/api/revisit/session?question_id=abc").status_code == 400)
+check("C20. session difficulty filter works", len(alice.get("/api/revisit/session?difficulty=hard").get_json()["questions"]) == 0 and len(alice.get("/api/revisit/session?difficulty=easy").get_json()["questions"]) > 0)
+check("C21. 'retake all wrong' = limit 100 returns every active question (here fewer than 100)", len(alice.get("/api/revisit/session?limit=100").get_json()["questions"]) == alice.get("/api/revisit").get_json()["active"])
 
 # ====================================================================== D. library
 d = alice.get("/api/quizzes").get_json()

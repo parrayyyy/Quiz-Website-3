@@ -23,7 +23,7 @@ def gen_all(body):
     return ("json", {"questions": out})
 
 fake = FakeProvider(default=gen_all).start()
-app = create_app({"AI_API_KEY": "k", "AI_API_BASE_URL": fake.url, "AI_MODEL": "m", "AI_TIMEOUT_SEC": 5})
+app = create_app({"AI_RETRY_DELAY_SEC": 0, "AI_API_KEY": "k", "AI_API_BASE_URL": fake.url, "AI_MODEL": "m", "AI_TIMEOUT_SEC": 5})
 with app.app_context():
     db.create_all()
 srv = make_server("127.0.0.1", 5088, app, threaded=True)

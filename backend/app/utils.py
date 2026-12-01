@@ -89,6 +89,8 @@ class RateLimiter:
         """Record a hit. Returns (allowed, retry_after_seconds)."""
         now = time.monotonic()
         with self._lock:
+            if len(self._hits) > 5000:  # forget callers that have been quiet for a day (no unbounded growth)
+                self._hits = {k: v for k, v in self._hits.items() if v and now - v[-1] < 86400}
             hits = [t for t in self._hits.get(key, []) if now - t < window_sec]
             if len(hits) >= limit:
                 self._hits[key] = hits

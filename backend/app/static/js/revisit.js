@@ -5,7 +5,7 @@
   const MAX = Number($("revisit-root").dataset.max);
   const LETTERS = ["A", "B", "C", "D"];
   const PREF = "unanswered-wrong";
-  let status = "active", session = [], answers = {}, graded = false;
+  let status = "active", topicFilter = "", diffFilter = "", session = [], answers = {}, graded = false;
 
   function el(tag, opts = {}, ...kids) {
     const n = document.createElement(tag);
@@ -17,7 +17,7 @@
   }
   const when = (iso) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
   const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
-  const getPref = () => { try { return localStorage.getItem(PREF) !== "0"; } catch (_) { return true; } };
+  const getPref = () => { try { return localStorage.getItem(PREF) === "1"; } catch (_) { return false; } };
   const setPref = (v) => { try { localStorage.setItem(PREF, v ? "1" : "0"); } catch (_) {} };
   const msg = (id, cls, text) => { $(id).className = "zone-msg " + cls; $(id).textContent = text; };
 
@@ -41,11 +41,18 @@
       try { await api("/api/revisit/" + it.id + "/status", { method: "POST", json: { status: it.status === "active" ? "resolved" : "active" } }); load(); }
       catch (err) { btn.disabled = false; msg("pr-msg", "error", err.message); }
     });
-    row.appendChild(el("div", { cls: "actions tight" }, btn));
+    const acts = el("div", { cls: "actions tight" });
+    if (it.status === "active") {
+      const one = el("button", { cls: "btn btn-primary btn-small", text: "Practise this question", attrs: { type: "button" } });
+      one.addEventListener("click", () => start({ questionId: it.question_id }));
+      acts.appendChild(one);
+    }
+    acts.appendChild(btn);
+    row.appendChild(acts);
     return row;
   }
 
-  async function startFromTopic(topicId) { start(topicId); }
+  async function startFromTopic(topicId) { start({ topicId }); }
 
   function render(d) {
     $("rv-loading").hidden = true;
@@ -57,6 +64,14 @@
     });
     $("rv-summary").textContent = plural(d.active, "question") + " to revisit";
     $("practice-bar").hidden = d.active === 0;
+    $("filter-bar").hidden = d.active + d.resolved === 0;
+    const sel = $("f-topic");
+    sel.textContent = "";
+    sel.appendChild(el("option", { text: "All topics", attrs: { value: "" } }));
+    d.topics.forEach((t) => sel.appendChild(el("option", { text: t.unit + " > " + t.name + " (" + t.count + ")", attrs: { value: String(t.id) } })));
+    sel.value = d.topics.some((t) => String(t.id) === topicFilter) ? topicFilter : "";
+    topicFilter = sel.value;
+    $("pr-all").textContent = "Retake all wrong (" + (status === "active" ? d.items.length : d.active) + ")";
     const host = $("rv-groups");
     host.textContent = "";
     $("rv-empty").hidden = d.items.length > 0;
@@ -72,7 +87,9 @@
       groups.get(key).items.push(it);
     });
     groups.forEach((g) => {
-      const head = el("div", { cls: "rv-head" }, el("h3", { text: g.topic + " " }, el("span", { cls: "muted small", text: "· " + g.unit + " · " + g.items.length })));
+      const h3 = el("h3", { text: g.topic + " " }, el("span", { cls: "muted small", text: "· " + g.unit + " · " + g.items.length }));
+      h3.prepend(icon("tag"));
+      const head = el("div", { cls: "rv-head" }, h3);
       if (status === "active") {
         const b = el("button", { cls: "btn btn-secondary btn-small", text: "Practise this topic", attrs: { type: "button" } });
         b.addEventListener("click", () => startFromTopic(g.id));
@@ -85,7 +102,7 @@
   }
 
   async function load() {
-    try { render(await api("/api/revisit?status=" + status)); }
+    try { render(await api("/api/revisit?status=" + status + (topicFilter ? "&topic=" + topicFilter : "") + (diffFilter ? "&difficulty=" + diffFilter : ""))); }
     catch (err) { $("rv-loading").hidden = true; $("rv-error").textContent = err.message; $("rv-error").hidden = false; }
   }
 
@@ -104,12 +121,19 @@
     return card;
   }
 
-  async function start(topicId) {
-    const n = Math.round(Number($("pr-count").value));
+  async function start(opts = {}) {
+    const all = Boolean(opts.all);
+    const n = all ? MAX : Math.round(Number($("pr-count").value));
     if (!Number.isFinite(n) || n < 1 || n > MAX) { msg("pr-msg", "error", "Choose between 1 and " + MAX + " questions."); return; }
     msg("pr-msg", "info", "Loading questions…");
+    const q = new URLSearchParams({ limit: String(opts.questionId ? 1 : n) });
+    if (opts.questionId) q.set("question_id", String(opts.questionId));
+    else {
+      if (opts.topicId) q.set("topic_id", String(opts.topicId)); else if (topicFilter) q.set("topic_id", topicFilter);
+      if (diffFilter) q.set("difficulty", diffFilter);
+    }
     try {
-      const d = await api("/api/revisit/session?limit=" + n + (topicId ? "&topic_id=" + topicId : ""));
+      const d = await api("/api/revisit/session?" + q);
       if (!d.questions.length) { msg("pr-msg", "info", "No active questions to practise."); return; }
       session = d.questions; answers = {}; graded = false;
       msg("pr-msg", "", "");
@@ -160,7 +184,10 @@
   function back() { $("practice-view").hidden = true; $("list-view").hidden = false; session = []; load(); window.scrollTo(0, 0); }
 
   document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => { status = c.dataset.status; load(); }));
-  $("pr-start").addEventListener("click", () => start(null));
+  $("pr-start").addEventListener("click", () => start({}));
+  $("pr-all").addEventListener("click", () => start({ all: true }));
+  $("f-topic").addEventListener("change", (e) => { topicFilter = e.target.value; load(); });
+  $("f-diff").addEventListener("change", (e) => { diffFilter = e.target.value; load(); });
   $("pv-submit").addEventListener("click", submit);
   $("pv-cancel").addEventListener("click", back);
   $("pv-done").addEventListener("click", back);

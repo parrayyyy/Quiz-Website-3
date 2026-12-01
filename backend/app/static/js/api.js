@@ -54,6 +54,20 @@
     return data;
   }
 
+  // Icon from the sprite in base.html: icon("trash") -> <svg class="icon"><use href="#i-trash"/></svg>
+  function icon(name) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "icon");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const use = document.createElementNS(NS, "use");
+    use.setAttribute("href", "#i-" + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  window.icon = icon;
   window.api = api;
   window.ApiError = ApiError;
 })();

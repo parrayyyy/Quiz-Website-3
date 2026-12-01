@@ -14,6 +14,17 @@ with app.app_context():
 srv = make_server("127.0.0.1", 5089, app, threaded=True)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = "http://127.0.0.1:5089"
+def wait_for(page, expr, timeout=10):
+    """Poll an expression from the test side. (page.wait_for_function evaluates a string inside the page,
+    which the site's strict Content-Security-Policy correctly blocks; the CSP stays ON during these tests.)"""
+    import time
+    end = time.time() + timeout
+    while time.time() < end:
+        if page.evaluate(expr):
+            return True
+        time.sleep(0.1)
+    raise AssertionError("timed out waiting for: " + expr)
+
 results = []
 def check(name, cond, detail=""):
     results.append(bool(cond)); print(f"[{'PASS' if cond else 'FAIL'}] {name}" + (f" -> {detail}" if detail else ""))
@@ -57,26 +68,29 @@ with sync_playwright() as p:
     check("S1. score card: 7 / 16, time, unanswered count", "7 / 16" in page.inner_text("#att-score") and "6 not answered" in page.inner_text("#att-meta") and "7 min" in page.inner_text("#att-meta"), page.inner_text("#att-meta"))
     check("S2. 4 topic rows; weakest first", page.locator("#topic-rows tr").count() == 4)
     levels = page.locator("#topic-rows .level").all_inner_texts()
-    check("S3. levels in order Weak, Weak, Average, Strong (text labels, not only colour)", levels == ["Weak", "Weak", "Average", "Strong"], levels)
+    check("S3. default (blanks left out): levels Average, Average, Strong, No data (text labels, not only colour)", levels == ["Average", "Average", "Strong", "No data"], levels)
     check("S4. Chart.js drew a bar chart with 4 bars", page.evaluate("(() => { const c = Chart.getChart('topic-chart'); return c && c.data.labels.length === 4 && c.config.type === 'bar'; })()"))
-    check("S5. bar colours follow the levels", page.evaluate("Chart.getChart('topic-chart').data.datasets[0].backgroundColor.join()") == "#c92a2a,#c92a2a,#e8a317,#2b8a3e")
+    check("S5. bar colours follow the levels", page.evaluate("Chart.getChart('topic-chart').data.datasets[0].backgroundColor.join()") == "#b5b36a,#b5b36a,#344945,#b9b4a6")
     check("S6. threshold legend text uses 75 / 50", "75%" in page.inner_text("#legend") and "50%" in page.inner_text("#legend"), page.inner_text("#legend"))
-    check("S7. chart has a text alternative (aria-label lists topics and levels)", "Weak" in page.get_attribute("#topic-chart", "aria-label"))
+    check("S7. chart has a text alternative (aria-label lists topics and levels)", "Average" in page.get_attribute("#topic-chart", "aria-label") and "No data" in page.get_attribute("#topic-chart", "aria-label"))
     check("S8. hostile topic name shown as text, not run", page.evaluate("window.PWNED") is None and "onerror" in page.inner_text("#topic-rows"))
-    check("S9. focus list has the 3 non-strong topics, weak first, with revise hints", page.locator("#focus-list li").count() == 3 and "Revise: LIFO, stability" in page.inner_text("#focus-list"))
-    first = page.inner_text("#topic-rows tr:first-child")
-    check("S10. blanks counted as wrong: all-blank topic is 0%", "0%" in first, first.replace("\n", " "))
+    check("S9. focus list has the 2 Average topics (strong and no-data ones are not listed), with revise hints", page.locator("#focus-list li").count() == 2 and "Revise: LIFO, stability" in page.inner_text("#focus-list"))
+    check("S9b. the table has an 'Attempted' column (correct + wrong): the strong topic shows 4, the all-blank topic 0",
+          "attempted" in page.inner_text(".topic-table thead").lower() and "Stacks" in page.inner_text("#topic-rows tr:nth-child(3)") and page.locator("#topic-rows tr:nth-child(3) td").nth(0).inner_text() == "4"
+          and page.locator("#topic-rows tr:nth-child(4) td").nth(0).inner_text() == "0")
+    check("S10. default: the all-blank topic is 'No data' / n/a; the 1-right-1-wrong-2-blank topic is 50% Average", page.is_checked("#unanswered-wrong") is False
+          and "No data" in page.inner_text("#topic-rows tr:nth-child(4)") and "left out" in page.inner_text("#legend"), page.inner_text("#legend"))
     page.screenshot(path=os.environ.get("SHOTS", _tmp) + "/results.png", full_page=True)
 
-    page.uncheck("#unanswered-wrong")
-    page.wait_for_function("document.querySelector('#legend').innerText.includes('left out')")
+    page.check("#unanswered-wrong")
+    wait_for(page, "document.querySelector('#legend').innerText.includes('count as wrong')")
     rows = page.locator("#topic-rows tr").all_inner_texts()
-    check("S11. toggle off re-computes: all-blank topic becomes 'No data'", any("No data" in r and "n/a" in r for r in rows), rows)
-    check("S12. ... the 1-right/1-wrong/2-blank topic is now 50% Average", any("50%" in r and "Average" in r and "Sorting" in r for r in rows), rows)
-    check("S13. ... chart updated (no stale instance)", page.evaluate("Chart.getChart('topic-chart').data.datasets[0].backgroundColor.includes('#adb5bd')"))
+    check("S11. the student ticks 'count unanswered as wrong': the all-blank topic becomes 0% Weak", any("Weak" in r and "0%" in r and "Binary" in r for r in rows), rows)
+    check("S12. ... the 1-right/1-wrong/2-blank topic drops to 25% Weak", any("25%" in r and "Weak" in r and "Sorting" in r for r in rows), rows)
+    check("S13. ... chart updated (no stale instance): weak colour now present, no-data grey gone", page.evaluate("Chart.getChart('topic-chart').data.datasets[0].backgroundColor.includes('#b5473a') && !Chart.getChart('topic-chart').data.datasets[0].backgroundColor.includes('#b9b4a6')"))
     page.reload(); page.wait_for_selector("#topics-card:not([hidden])")
-    check("S14. the choice is remembered after reload", not page.is_checked("#unanswered-wrong") and "left out" in page.inner_text("#legend"))
-    page.check("#unanswered-wrong"); page.wait_for_function("document.querySelector('#legend').innerText.includes('count as wrong')")
+    check("S14. the choice is remembered after reload", page.is_checked("#unanswered-wrong") and "count as wrong" in page.inner_text("#legend"))
+    page.uncheck("#unanswered-wrong"); wait_for(page, "document.querySelector('#legend').innerText.includes('left out')")
 
     chips = page.locator(".chip").all_inner_texts()
     check("S15. filter chips show counts: All 16, Wrong 3, Unanswered 6, Correct 7", [c.replace("\n", " ") for c in chips] == ["All (16)", "Wrong (3)", "Unanswered (6)", "Correct (7)"], chips)

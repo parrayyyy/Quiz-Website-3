@@ -21,7 +21,7 @@ from app.utils import limiter  # noqa: E402
 from tests.fake_provider import FakeProvider  # noqa: E402
 
 fake = FakeProvider().start()
-app = create_app({"AI_API_KEY": "sk-test", "AI_API_BASE_URL": fake.url, "AI_MODEL": "fake-1", "AI_TIMEOUT_SEC": 2,
+app = create_app({"AI_RETRY_DELAY_SEC": 0, "AI_API_KEY": "sk-test", "AI_API_BASE_URL": fake.url, "AI_MODEL": "fake-1", "AI_TIMEOUT_SEC": 2,
                   "GENERATE_RATE_LIMIT": 1000, "GEN_BATCH_SIZE": 10, "AI_MAX_RETRIES": 2})
 with app.app_context():
     db.create_all()

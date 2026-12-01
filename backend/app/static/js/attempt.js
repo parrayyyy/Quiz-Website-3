@@ -6,7 +6,7 @@
   const id = Number($("attempt-root").dataset.attemptId);
   const LETTERS = ["A", "B", "C", "D"];
   const LEVEL = { strong: "Strong", average: "Average", weak: "Weak", none: "No data" };
-  const COLOR = { strong: "#2b8a3e", average: "#e8a317", weak: "#c92a2a", none: "#adb5bd" };
+  const COLOR = { strong: "#344945", average: "#b5b36a", weak: "#b5473a", none: "#b9b4a6" };
   const PREF = "unanswered-wrong";
   let chart = null, data = null, filter = "all";
 
@@ -21,7 +21,7 @@
   const dur = (s) => (s === null || s === undefined) ? "" : Math.floor(s / 60) + " min " + (s % 60) + " s";
   const pct = (v) => (v === null || v === undefined) ? "n/a" : (Number.isInteger(v) ? v : v.toFixed(1)) + "%";
   const stateOf = (q) => q.selected_index === null ? "skipped" : q.is_correct ? "right" : "wrong";
-  const getPref = () => { try { return localStorage.getItem(PREF) !== "0"; } catch (_) { return true; } };
+  const getPref = () => { try { return localStorage.getItem(PREF) === "1"; } catch (_) { return false; } };
   const setPref = (v) => { try { localStorage.setItem(PREF, v ? "1" : "0"); } catch (_) {} };
 
   // ---------------- topic analysis
@@ -30,7 +30,7 @@
     afterDatasetsDraw(c, _a, opts) {
       const { ctx, chartArea: area, scales } = c;
       ctx.save();
-      ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.strokeStyle = "#5d6578"; ctx.fillStyle = "#5d6578"; ctx.font = "11px system-ui, sans-serif";
+      ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.strokeStyle = "#58675f"; ctx.fillStyle = "#58675f"; ctx.font = "11px system-ui, sans-serif";
       [[opts.average, "Average"], [opts.strong, "Strong"]].forEach(([v, label]) => {
         const x = scales.x.getPixelForValue(v);
         ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke();
@@ -56,7 +56,7 @@
       },
       options: {
         indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
-        scales: { x: { min: 0, max: 100, ticks: { callback: (v) => v + "%" }, grid: { color: "#eceff6" } }, y: { grid: { display: false } } },
+        scales: { x: { min: 0, max: 100, ticks: { callback: (v) => v + "%" }, grid: { color: "#e0dcd1" } }, y: { grid: { display: false } } },
         plugins: {
           legend: { display: false },
           thresholdLines: { average: th.average, strong: th.strong },
@@ -79,6 +79,7 @@
       const name = el("th", { attrs: { scope: "row" } }, el("span", { text: t.name }));
       if (t.unit) name.appendChild(el("span", { cls: "muted small block", text: t.unit }));
       tr.appendChild(name);
+      tr.appendChild(el("td", { text: String(t.correct + t.wrong) }));
       tr.appendChild(el("td", { text: String(t.correct) }));
       tr.appendChild(el("td", { text: String(t.wrong) }));
       tr.appendChild(el("td", { text: String(t.unanswered) }));

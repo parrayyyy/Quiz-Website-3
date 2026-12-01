@@ -2,7 +2,7 @@
 import logging
 import os
 
-from flask import Flask, render_template, request
+from flask import Flask, jsonify, render_template, request
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.exceptions import HTTPException
 
@@ -10,6 +10,10 @@ from .models import db
 from .utils import current_user, error, wants_json
 
 csrf = CSRFProtect()
+
+# Scripts may only come from this site (so an injected <script> or onerror= can't run), pages can't be framed.
+_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+        "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 
 _MESSAGES = {
     400: "Bad request.",
@@ -59,11 +63,37 @@ def create_app(overrides: dict | None = None) -> Flask:
         # If the database is the thing that failed, the error page must still render.
         try:
             user = current_user()
-            return {"current_user": user, "revisit_count": revisit.active_count(user.id) if user else 0}
+            return {"current_user": user, "revisit_count": revisit.active_count(user.id) if user else 0,
+                    "registration_open": auth.registration_open()}
         except Exception:
             app.logger.exception("current_user() failed while rendering a page")
             db.session.rollback()
-            return {"current_user": None, "revisit_count": 0}
+            return {"current_user": None, "revisit_count": 0, "registration_open": False}
+
+    @app.after_request
+    def security_headers(resp):
+        h = resp.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("X-Frame-Options", "DENY")
+        h.setdefault("Referrer-Policy", "same-origin")
+        h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        h.setdefault("Content-Security-Policy", _CSP)
+        if not request.path.startswith("/static/"):
+            h["Cache-Control"] = "no-store"  # private pages/data must not sit in the browser cache (back button after sign-out)
+        if app.config.get("SESSION_COOKIE_SECURE"):
+            h.setdefault("Strict-Transport-Security", "max-age=31536000")
+        return resp
+
+    @app.route("/healthz")
+    def healthz():
+        """For you and for monitoring: 200 when the app and the database both answer."""
+        try:
+            db.session.execute(db.text("SELECT 1"))
+            return jsonify({"status": "ok", "database": "ok"})
+        except Exception:
+            app.logger.exception("Health check: database unreachable")
+            db.session.rollback()
+            return jsonify({"status": "error", "database": "unreachable"}), 503
 
     # ---- error handlers ----
     def respond(status: int, message: str):

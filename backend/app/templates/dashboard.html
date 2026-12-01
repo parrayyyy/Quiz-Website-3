@@ -1,17 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1>Welcome, {{ user.name }}</h1>
-<p class="muted">Upload your syllabus or question papers, generate a quiz, and track weak topics.</p>
-<p class="actions">
-  <a class="btn btn-primary" href="{{ url_for('uploads.upload_page') }}">Upload material</a>
-  <a class="btn btn-secondary" href="{{ url_for('quizzes.new_page') }}">New quiz</a>
-  <a class="btn btn-secondary" href="{{ url_for('library.page') }}">Quiz library</a>
-  <a class="btn btn-secondary" href="{{ url_for('revisit.page') }}">Revisit list</a>
-</p>
+<header class="page-head">
+  <h1>Hi, {{ user.name }}</h1>
+  <p class="muted">Here's where you stand.</p>
+</header>
 <div class="stat-grid">
-  <div class="card stat"><span class="stat-num">{{ stats.quizzes }}</span><span>Saved quizzes</span></div>
-  <div class="card stat"><span class="stat-num">{{ stats.attempts }}</span><span>Attempts</span></div>
-  <div class="card stat"><span class="stat-num">{{ stats.revisit }}</span><span>To revisit</span></div>
+  <div class="card stat"><span class="stat-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-library"/></svg></span><span class="stat-text"><span class="stat-num">{{ stats.quizzes }}</span><span class="muted">Saved quizzes</span></span></div>
+  <div class="card stat"><span class="stat-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg></span><span class="stat-text"><span class="stat-num">{{ stats.attempts }}</span><span class="muted">Attempts</span></span></div>
+  <div class="card stat"><span class="stat-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-revisit"/></svg></span><span class="stat-text"><span class="stat-num">{{ stats.revisit }}</span><span class="muted">To revisit</span></span></div>
+</div>
+
+<h2 class="section-title">Get started</h2>
+<div class="step-grid">
+  <a class="card step" href="{{ url_for('uploads.upload_page') }}">
+    <span class="stat-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg></span><span class="step-num">Step 1</span><strong>Upload material</strong><span class="muted">Syllabus and past papers</span></a>
+  <a class="card step" href="{{ url_for('quizzes.new_page') }}">
+    <span class="stat-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></span><span class="step-num">Step 2</span><strong>New quiz</strong><span class="muted">Pick topics and difficulty</span></a>
+  <a class="card step" href="{{ url_for('library.page') }}">
+    <span class="stat-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-library"/></svg></span><span class="step-num">Step 3</span><strong>Library</strong><span class="muted">Take or retake a quiz</span></a>
+  <a class="card step" href="{{ url_for('revisit.page') }}">
+    <span class="stat-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-revisit"/></svg></span><span class="step-num">Step 4</span><strong>Revisit</strong><span class="muted">Practise what you got wrong</span></a>
 </div>
 {% endblock %}

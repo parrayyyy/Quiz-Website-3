@@ -1,16 +1,17 @@
 -- Quiz site schema (MySQL 8, InnoDB, utf8mb4).
+-- SOURCE OF TRUTH for the database. app/models.py mirrors this file.
+-- Run:  mysql -u root -p < schema.sql
+--
+-- !!! CHANGE 'CHANGE_ME_PASSWORD' below, and use the same password in backend/.env (DB_URL).
 
-CREATE DATABASE IF NOT EXISTS quizforge
-    CHARACTER SET utf8mb4
-    COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS quizdb
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-USE quizforge;
-
-CREATE USER IF NOT EXISTS 'quizuser'@'localhost' IDENTIFIED BY 'quiz1234';
-ALTER USER 'quizuser'@'localhost' IDENTIFIED BY 'quiz1234';
-
-GRANT ALL PRIVILEGES ON quizforge.* TO 'quizuser'@'localhost';
+CREATE USER IF NOT EXISTS 'quizuser'@'localhost' IDENTIFIED BY 'CHANGE_ME_PASSWORD';
+GRANT ALL PRIVILEGES ON quizdb.* TO 'quizuser'@'localhost';
 FLUSH PRIVILEGES;
+
+USE quizdb;
 
 CREATE TABLE IF NOT EXISTS users (
   id            INT AUTO_INCREMENT PRIMARY KEY,
@@ -46,6 +47,18 @@ CREATE TABLE IF NOT EXISTS topics (
   UNIQUE KEY uq_topics_user_unit_name (user_id, unit, name),
   KEY ix_topics_user (user_id),
   CONSTRAINT fk_topics_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS analyses (
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  user_id        INT NOT NULL,
+  mode           VARCHAR(10) NOT NULL,
+  result_json    LONGTEXT NOT NULL,
+  confirmed_json LONGTEXT NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY ix_analyses_user (user_id),
+  CONSTRAINT ck_analyses_mode CHECK (mode IN ('syllabus','questions','both')),
+  CONSTRAINT fk_analyses_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS quizzes (

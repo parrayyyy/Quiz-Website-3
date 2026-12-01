@@ -1,19 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Create account{% endblock %}
 {% block content %}
-<section class="card auth-card">
-  <h1>Create your account</h1>
-  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
-  <form method="post" action="{{ url_for('auth.register') }}" novalidate>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="name">Name</label>
-    <input id="name" name="name" type="text" autocomplete="name" required maxlength="100" value="{{ name or '' }}">
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="email" required value="{{ email or '' }}">
-    <label for="password">Password <span class="muted">(min 8 characters)</span></label>
-    <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8">
-    <button class="btn btn-primary" type="submit">Create account</button>
-  </form>
-  <p class="muted">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
-</section>
+<div class="auth-split">
+  <section class="auth-hero" aria-label="Quizzz">
+    <p class="wordmark" aria-hidden="true">Quizzz</p>
+    <p class="tagline">Turn your syllabus into quizzes. Find what to revise.</p>
+  </section>
+  <div class="auth-panel">
+    <section class="card auth-card">
+      <h1>Create your account</h1>
+      {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+      {% if closed %}
+      <p class="muted">Registration is closed. Ask the person who runs this site for an account.</p>
+      {% else %}
+      <form method="post" action="{{ url_for('auth.register') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text" autocomplete="name" required maxlength="100" value="{{ name or '' }}">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required value="{{ email or '' }}">
+        <label for="password">Password <span class="muted">(min 8 characters)</span></label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8">
+        <button class="btn btn-primary" type="submit">Create account</button>
+      </form>
+      {% endif %}
+      <p class="muted auth-foot">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+    </section>
+  </div>
+</div>
 {% endblock %}

@@ -248,7 +248,7 @@ def submit_attempt(quiz_id: int):
             return error("Each answer must be 0, 1, 2, 3 or null.", 400)
         chosen[qid] = value
 
-    flag = data.get("count_unanswered_as_wrong", True)
+    flag = data.get("count_unanswered_as_wrong", False)
     if not isinstance(flag, bool):
         return error("count_unanswered_as_wrong must be true or false.", 400)
     taken = data.get("time_taken")
@@ -260,7 +260,7 @@ def submit_attempt(quiz_id: int):
     db.session.add_all(AttemptAnswer(attempt_id=attempt.id, question_id=q.id, selected_index=chosen.get(q.id),
                                      is_correct=chosen.get(q.id) == q.correct_index) for q in questions)
     db.session.commit()
-    # Wrong answers go to the Revisit list; blanks too when "count unanswered as wrong" is on.
+    # Wrong answers go to the Revisit list; blanks only when the student chose "count unanswered as wrong".
     wrong = [q.id for q in questions if (chosen.get(q.id) is not None and chosen.get(q.id) != q.correct_index)
              or (flag and chosen.get(q.id) is None)]
     try:
@@ -281,16 +281,17 @@ def attempt_page(attempt_id: int):
     return render_template("attempt.html", attempt_id=attempt_id)
 
 
-def _flag(name: str, default: bool = True) -> bool:
+def _flag(name: str, default: bool = False) -> bool:
+    """Query-string switch: only an explicit yes (1/true/yes/on) turns it on; anything else is off."""
     raw = request.args.get(name)
-    return default if raw is None else raw.strip().lower() not in ("0", "false", "no", "off")
+    return default if raw is None else raw.strip().lower() in ("1", "true", "yes", "on")
 
 
 @bp.route("/api/attempts/<int:attempt_id>")
 @login_required
 def get_attempt(attempt_id: int):
-    """Score + topic-wise analysis + full review. ?count_unanswered_as_wrong=0 leaves unanswered
-    questions out of the accuracy figures (default: they count as wrong)."""
+    """Score + topic-wise analysis + full review. ?count_unanswered_as_wrong=1 counts unanswered
+    questions as wrong in the accuracy figures (default: they are left out, as the spec says)."""
     cfg = current_app.config
     unanswered_wrong = _flag("count_unanswered_as_wrong")
     attempt = get_owned_or_404(Attempt, attempt_id)

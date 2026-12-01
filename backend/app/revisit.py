@@ -5,8 +5,8 @@ re-attempt marks the item resolved (it is KEPT, with its history), a wrong one k
 raises times_wrong. Items can also be resolved / re-opened by hand.
 
 Pages: /revisit
-API:   GET  /api/revisit?status=active|resolved|all      items grouped on the page by topic
-       GET  /api/revisit/session?limit=&topic_id=        questions to practise (NO answers inside)
+API:   GET  /api/revisit?status=active|resolved|all&topic=<id>&difficulty=easy|medium|hard
+       GET  /api/revisit/session?limit=&topic_id=&difficulty=&question_id=   questions to practise (NO answers inside)
        POST /api/revisit/attempt                         grade a practice round, update the items
        POST /api/revisit/<id>/status                     {"status": "resolved" | "active"}
 """
@@ -14,6 +14,7 @@ import random
 from datetime import datetime
 
 from flask import Blueprint, jsonify, render_template, request
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from .models import Attempt, AttemptAnswer, Question, Quiz, RevisitItem, Topic, db
@@ -21,7 +22,7 @@ from .utils import current_user, error, get_owned_or_404, login_required
 
 bp = Blueprint("revisit", __name__)
 
-MAX_SESSION = 50
+MAX_SESSION = 100
 DEFAULT_SESSION = 10
 HISTORY_LEN = 8
 
@@ -100,13 +101,27 @@ def list_items():
          .filter(RevisitItem.user_id == user.id))
     if status != "all":
         q = q.filter(RevisitItem.status == status)
+    # Topic choices for the filter drop-down: computed BEFORE the filters below, so the list never shrinks to one entry.
+    facets = [{"id": tid, "name": name, "unit": unit or "General", "count": cnt} for tid, name, unit, cnt in
+              q.with_entities(Topic.id, Topic.name, Topic.unit, func.count(RevisitItem.id))
+              .group_by(Topic.id, Topic.name, Topic.unit).order_by(Topic.unit, Topic.name).all()]
+    topic = request.args.get("topic", "").strip()
+    if topic:
+        if not topic.isdigit():
+            return error("topic must be a topic id.", 400)
+        q = q.filter(Question.topic_id == int(topic))
+    diff = request.args.get("difficulty", "").strip()
+    if diff:
+        if diff not in ("easy", "medium", "hard"):
+            return error("difficulty must be easy, medium or hard.", 400)
+        q = q.filter(Question.difficulty == diff)
     rows = q.order_by(RevisitItem.times_wrong.desc(), RevisitItem.last_attempted.desc(), RevisitItem.id).limit(500).all()
     hist = _history(user.id, [r[1].id for r in rows])
     items = [{"id": ri.id, "question_id": qu.id, "text": qu.text, "difficulty": qu.difficulty, "topic_id": tp.id, "topic": tp.name,
               "unit": tp.unit or "General", "quiz_id": qz.id, "quiz_title": qz.title, "status": ri.status, "times_wrong": ri.times_wrong,
               "last_attempted": ri.last_attempted.isoformat() + "Z", "history": hist.get(qu.id, [])}
              for ri, qu, qz, tp in rows]
-    return jsonify({"items": items, "active": active_count(user.id),
+    return jsonify({"items": items, "topics": facets, "active": active_count(user.id),
                     "resolved": RevisitItem.query.filter_by(user_id=user.id, status="resolved").count()})
 
 
@@ -142,6 +157,16 @@ def session_questions():
         if not tid.isdigit():
             return error("topic_id must be a number.", 400)
         q = q.filter(Question.topic_id == int(tid))
+    qid = request.args.get("question_id")
+    if qid is not None:
+        if not qid.isdigit():
+            return error("question_id must be a number.", 400)
+        q = q.filter(Question.id == int(qid))
+    diff = request.args.get("difficulty")
+    if diff:
+        if diff not in ("easy", "medium", "hard"):
+            return error("difficulty must be easy, medium or hard.", 400)
+        q = q.filter(Question.difficulty == diff)
     rows = q.order_by(RevisitItem.times_wrong.desc(), RevisitItem.last_attempted.asc()).limit(int(limit)).all()
     random.shuffle(rows)  # most-missed first would make the session predictable
     return jsonify({"questions": [{"id": qu.id, "text": qu.text, "options": _options(qu), "topic": tp.name, "difficulty": qu.difficulty}
@@ -155,7 +180,7 @@ def practice_attempt():
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not isinstance(data.get("answers"), dict) or not data["answers"]:
         return error("answers must be an object of question id -> chosen option.", 400)
-    flag = data.get("count_unanswered_as_wrong", True)
+    flag = data.get("count_unanswered_as_wrong", False)
     if not isinstance(flag, bool):
         return error("count_unanswered_as_wrong must be true or false.", 400)
 

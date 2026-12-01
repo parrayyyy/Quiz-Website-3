@@ -14,6 +14,17 @@ with app.app_context():
 srv = make_server("127.0.0.1", 5090, app, threaded=True)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = "http://127.0.0.1:5090"
+def wait_for(page, expr, timeout=10):
+    """Poll an expression from the test side. (page.wait_for_function evaluates a string inside the page,
+    which the site's strict Content-Security-Policy correctly blocks; the CSP stays ON during these tests.)"""
+    import time
+    end = time.time() + timeout
+    while time.time() < end:
+        if page.evaluate(expr):
+            return True
+        time.sleep(0.1)
+    raise AssertionError("timed out waiting for: " + expr)
+
 results = []
 def check(name, cond, detail=""):
     results.append(bool(cond)); print(f"[{'PASS' if cond else 'FAIL'}] {name}" + (f" -> {detail}" if detail else ""))
@@ -59,18 +70,18 @@ with sync_playwright() as p:
     check("L3. topic chips + attempt summary shown", page.locator(".tchip").count() == 3 and "1 attempt" in page.inner_text(".lib-card"))
     check("L4. hostile topic name is text, not executed", page.evaluate("window.PWNED") is None and "onerror" in page.inner_text(".lib-groups, #lib-groups"))
     page.fill("#lib-q", "sorting")
-    page.wait_for_function("document.querySelectorAll('.lib-card').length === 1")
+    wait_for(page, "document.querySelectorAll('.lib-card').length === 1")
     check("L5. search narrows to 1 quiz ('1 match')", "1 match" in page.inner_text("#lib-count") and "Sorting basics" in page.inner_text("#lib-groups"))
     page.fill("#lib-q", "zzzz")
     page.wait_for_selector("#lib-empty:not([hidden])")
     check("L6. no result message", "No quizzes match" in page.inner_text("#lib-empty"))
     page.fill("#lib-q", "")
-    page.wait_for_function("document.querySelectorAll('.lib-card').length === 2")
+    wait_for(page, "document.querySelectorAll('.lib-card').length === 2")
     page.select_option("#lib-topic", label="Unit 2: Sorting › Sorting algorithms")
-    page.wait_for_function("document.querySelectorAll('.lib-card').length === 1")
+    wait_for(page, "document.querySelectorAll('.lib-card').length === 1")
     check("L7. topic filter works", "Sorting basics" in page.inner_text("#lib-groups"))
     page.select_option("#lib-topic", value="")
-    page.wait_for_function("document.querySelectorAll('.lib-card').length === 2")
+    wait_for(page, "document.querySelectorAll('.lib-card').length === 2")
     page.locator(".lib-card >> text=History").first.click()
     page.wait_for_selector(".history table")
     check("L8. History expands into an attempt table with an 'Open result' link", page.locator(".history a[href^='/attempts/']").count() == 1 and "/ " in page.inner_text(".history"))
@@ -91,20 +102,39 @@ with sync_playwright() as p:
     check("R4. history dots link back to the attempt", page.locator(".hdot-wrong").count() >= 1 and page.locator("a.hdot").first.get_attribute("href").startswith("/attempts/"))
     first = page.locator(".rv-item").first
     first.get_by_text("Mark resolved").click()
-    page.wait_for_function("document.querySelectorAll('.rv-item').length === 5")
+    wait_for(page, "document.querySelectorAll('.rv-item').length === 5")
     check("R5. mark resolved removes it from Active and updates the counts", "(5)" in page.locator(".chip[data-status=active]").inner_text() and "(1)" in page.locator(".chip[data-status=resolved]").inner_text())
     page.click(".chip[data-status=resolved]")
     page.wait_for_selector(".rv-item.resolved")
     check("R6. Resolved tab keeps it, with a way back", page.locator(".rv-item").count() == 1 and page.get_by_text("Move back to active").count() == 1)
     page.get_by_text("Move back to active").click()
-    page.wait_for_function("document.querySelectorAll('.rv-item').length === 0")
+    wait_for(page, "document.querySelectorAll('.rv-item').length === 0")
     page.click(".chip[data-status=active]")
-    page.wait_for_function("document.querySelectorAll('.rv-item').length === 6")
+    wait_for(page, "document.querySelectorAll('.rv-item').length === 6")
     check("R7. moving back restores 6 active", True)
     page.screenshot(path=os.environ.get("SHOTS", _tmp) + "/revisit.png", full_page=True)
 
+    check("F1. filter bar shows 3 topic options + 'All topics'", page.locator("#f-topic option").count() == 4 and page.is_visible("#filter-bar"), page.locator("#f-topic option").all_inner_texts())
+    page.select_option("#f-topic", index=1)
+    wait_for(page, "document.querySelectorAll('.rv-group').length === 1")
+    check("F2. choosing a topic narrows the list to that topic (2 questions); the dropdown keeps all topics", page.locator(".rv-item").count() == 2 and page.locator("#f-topic option").count() == 4)
+    check("F3. 'Retake all wrong' count follows the filter", "(2)" in page.inner_text("#pr-all"), page.inner_text("#pr-all"))
+    page.select_option("#f-diff", "hard")
+    wait_for(page, "document.querySelectorAll('.rv-item').length === 0")
+    check("F4. difficulty 'hard' has nothing: friendly empty message", page.is_visible("#rv-empty"))
+    page.select_option("#f-diff", ""); page.select_option("#f-topic", "")
+    wait_for(page, "document.querySelectorAll('.rv-item').length === 6")
+    page.locator(".rv-item").first.get_by_text("Practise this question").click()
+    page.wait_for_selector(".pv-q")
+    check("F5. 'Practise this question' starts a round of exactly 1", page.locator(".pv-q").count() == 1 and "1 question" in page.inner_text("#pv-title"))
+    page.click("#pv-cancel"); page.wait_for_selector(".rv-group")
+    page.click("#pr-all")
+    page.wait_for_selector(".pv-q")
+    check("F6. 'Retake all wrong' loads all 6 active questions", page.locator(".pv-q").count() == 6)
+    page.click("#pv-cancel"); page.wait_for_selector(".rv-group")
+    
     page.fill("#pr-count", "0"); page.click("#pr-start")
-    check("R8. invalid round size is explained, nothing starts", "between 1 and 50" in page.inner_text("#pr-msg") and page.is_hidden("#practice-view"))
+    check("R8. invalid round size is explained, nothing starts", "between 1 and 100" in page.inner_text("#pr-msg") and page.is_hidden("#practice-view"))
     page.fill("#pr-count", "4"); page.click("#pr-start")
     page.wait_for_selector(".pv-q")
     check("R9. practice shows 4 questions, no answers/explanations yet", page.locator(".pv-q").count() == 4 and "because" not in page.inner_text("#pv-questions"))
@@ -118,7 +148,7 @@ with sync_playwright() as p:
     check("R11. now answers + explanations are revealed and marked", page.locator(".pv-q .explanation").count() == 4 and page.locator(".pv-q.right").count() == 1 and page.locator(".pv-q.wrong").count() == 1 and page.locator(".pv-q.skipped").count() == 2)
     check("R12. inputs are locked after grading", all(page.locator(".pv-q input").nth(i).is_disabled() for i in range(4)))
     page.click("#pv-done")
-    page.wait_for_function("document.querySelectorAll('.rv-item').length === 5")
+    wait_for(page, "document.querySelectorAll('.rv-item').length === 5")
     check("R13. back on the list: 5 active, nav badge is 5 after reload", True)
     page.reload(); page.wait_for_selector(".rv-group")
     check("R14. badge updates", page.inner_text(".nav-badge") == "5")
@@ -134,8 +164,7 @@ with sync_playwright() as p:
     page.click("#start-btn"); page.wait_for_selector("#quiz-ui:not([hidden])")
     page.click("#q-options .option >> nth=1")        # wrong answer on Q1, rest blank
     page.click("#submit-btn")
-    check("T1. submit dialog offers the 'count unanswered as wrong' option, ticked", page.is_visible("#confirm-unanswered") and page.is_checked("#confirm-unanswered"))
-    page.uncheck("#confirm-unanswered")
+    check("T1. submit dialog offers the 'count unanswered as wrong' option, UNticked by default (spec 3.7)", page.is_visible("#confirm-unanswered") and not page.is_checked("#confirm-unanswered"))
     page.click("#confirm-ok")
     page.wait_for_url(re.compile(r".*/attempts/\d+$")); page.wait_for_selector("#score-card:not([hidden])")
     check("T2. result page links to the revisit list", page.is_visible("#revisit-note") and "Practise them" in page.inner_text("#revisit-note"), page.inner_text("#revisit-note"))
@@ -154,7 +183,7 @@ with sync_playwright() as p:
     page.goto(BASE + "/library"); page.wait_for_selector(".lib-card")
     page.locator(".lib-card >> text=Delete").first.click()
     page.click("#del-ok")
-    page.wait_for_function("document.querySelectorAll('.lib-card').length === 1")
+    wait_for(page, "document.querySelectorAll('.lib-card').length === 1")
     check("L12. confirmed delete removes the card", True)
     page.goto(BASE + "/revisit"); page.wait_for_selector(".rv-group, #rv-empty:not([hidden])")
     page.set_viewport_size({"width": 390, "height": 800}); page.reload(); page.wait_for_selector(".rv-group, #rv-empty:not([hidden])")

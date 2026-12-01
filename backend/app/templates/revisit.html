@@ -2,26 +2,34 @@
 {% block title %}Revisit{% endblock %}
 {% block content %}
 <div id="revisit-root" data-max="{{ max_session }}">
-  <h1>Revisit list</h1>
-  <p class="muted">Questions you got wrong (or skipped) are collected here. Practise them again: a correct answer marks the
-    question <strong>resolved</strong>. Resolved questions are kept, with their history, in case you want them back.</p>
+  <header class="page-head">
+    <h1>Revisit</h1>
+    <p class="muted">Questions you got wrong land here. Answer one correctly and it moves to <strong>Resolved</strong> (history is kept).</p>
+  </header>
 
   <p id="rv-loading" class="muted" role="status">Loading…</p>
   <div id="rv-error" class="alert alert-error" role="alert" hidden></div>
 
   <div id="list-view" hidden>
     <section class="card">
-      <div class="review-head">
+      <div class="review-head rv-top">
         <h2 id="rv-summary">Your questions</h2>
         <div class="filters" role="group" aria-label="Show">
           <button type="button" class="chip active" data-status="active" aria-pressed="true">Active <span class="chip-n"></span></button>
           <button type="button" class="chip" data-status="resolved" aria-pressed="false">Resolved <span class="chip-n"></span></button>
         </div>
       </div>
+      <div id="filter-bar" class="search-row" hidden>
+        <div class="search-field"><label for="f-topic">Topic</label><select id="f-topic"><option value="">All topics</option></select></div>
+        <div class="search-field"><label for="f-diff">Difficulty</label>
+          <select id="f-diff"><option value="">All difficulties</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
+      </div>
       <div id="practice-bar" class="practice-bar">
-        <label for="pr-count">Questions per round</label>
+        <button type="button" class="btn btn-primary" id="pr-all">Retake all wrong</button>
+        <span class="muted">or</span>
+        <label for="pr-count">a round of</label>
         <input type="number" id="pr-count" min="1" max="{{ max_session }}" value="10" inputmode="numeric">
-        <button type="button" class="btn btn-primary" id="pr-start">Practise active questions</button>
+        <button type="button" class="btn btn-secondary" id="pr-start">Practise</button>
       </div>
       <p id="pr-msg" class="zone-msg" role="status"></p>
     </section>
@@ -36,7 +44,7 @@
     </section>
     <div id="pv-questions"></div>
     <section class="card" id="pv-submit-card">
-      <label class="choice"><input type="checkbox" id="pv-unanswered" checked> Count unanswered questions as wrong
+      <label class="choice"><input type="checkbox" id="pv-unanswered"> Count unanswered questions as wrong
         <span class="muted small">(they stay on the list and their "wrong" count goes up)</span></label>
       <div class="actions">
         <button type="button" class="btn btn-primary" id="pv-submit">Submit answers</button>

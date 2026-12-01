@@ -10,7 +10,7 @@
     <p class="score-big"><span id="att-score"></span> <span id="att-pct" class="muted"></span></p>
     <p class="muted" id="att-meta"></p>
     <p id="revisit-note" class="small" hidden></p>
-    <label class="choice"><input type="checkbox" id="unanswered-wrong" checked>
+    <label class="choice"><input type="checkbox" id="unanswered-wrong">
       Count unanswered questions as wrong <span class="muted small">(affects the topic analysis below)</span></label>
     <div class="actions">
       <a class="btn btn-secondary" id="retake" href="#">Retake this quiz</a>
@@ -19,12 +19,12 @@
   </section>
 
   <section class="card" id="topics-card" hidden>
-    <h2>Topic-wise performance</h2>
+    <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg> Topic-wise performance</h2>
     <p class="muted small" id="legend"></p>
     <div class="chart-box"><canvas id="topic-chart" role="img" aria-label="Accuracy per topic"></canvas></div>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Topic-wise performance table">
       <table class="topic-table">
-        <thead><tr><th scope="col">Topic</th><th scope="col">Correct</th><th scope="col">Wrong</th><th scope="col">Unanswered</th>
+        <thead><tr><th scope="col">Topic</th><th scope="col">Attempted</th><th scope="col">Correct</th><th scope="col">Wrong</th><th scope="col">Unanswered</th>
           <th scope="col">Accuracy</th><th scope="col">Level</th></tr></thead>
         <tbody id="topic-rows"></tbody>
       </table>
@@ -32,7 +32,7 @@
   </section>
 
   <section class="card" id="focus-card" hidden>
-    <h2>Focus on these topics</h2>
+    <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-target"/></svg> Focus on these topics</h2>
     <p class="muted small">Weakest first. Revise these before your next attempt.</p>
     <ol id="focus-list" class="focus-list"></ol>
     <p id="focus-none" class="muted" hidden>Nothing to focus on: every topic in this quiz is Strong. Try a harder quiz.</p>

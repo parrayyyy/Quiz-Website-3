@@ -4,9 +4,16 @@ Analysis thresholds live here (one place) as required by the spec.
 """
 import os
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, find_dotenv, load_dotenv
 
-load_dotenv()
+# An EMPTY variable in the Windows environment (e.g. SECRET_KEY=) would silently hide the real value in .env,
+# because python-dotenv never overrides existing variables. Treat empty as "not set".
+_env_file = find_dotenv()
+if _env_file:
+    for _k in dotenv_values(_env_file):
+        if os.environ.get(_k) == "":
+            del os.environ[_k]
+load_dotenv(_env_file or None)
 
 
 def _bool(name: str, default: str = "0") -> bool:
@@ -28,6 +35,9 @@ AVERAGE_THRESHOLD = 0.50  # 50-74%  -> Average, below 50% -> Weak
 class Config:
     # No fallback on purpose: signed sessions with a known key can be forged.
     SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
+    if SECRET_KEY.lower() in ("changeme", "change_me", "change-me", "your-secret-key", "secret", "your_secret_key_here"):
+        raise RuntimeError("SECRET_KEY is still a placeholder. Generate a real one: "
+                           "python -c \"import secrets; print(secrets.token_hex(32))\"")
     if not SECRET_KEY:
         raise RuntimeError(
             "SECRET_KEY is not set. Copy .env.example to .env and set SECRET_KEY "
@@ -61,6 +71,9 @@ class Config:
 
     AI_TIMEOUT_SEC = _int("AI_TIMEOUT_SEC", 90)        # read timeout per provider call
     AI_MAX_RETRIES = _int("AI_MAX_RETRIES", 2)         # extra tries when the model returns bad JSON
+    AI_SERVER_RETRIES = _int("AI_SERVER_RETRIES", 3)   # extra tries when the provider answers 500/502/503/504 (overloaded)
+    AI_RETRY_DELAY_SEC = _int("AI_RETRY_DELAY_SEC", 3)  # wait before retry n is n x this (3s, 6s, 9s)
+    AI_FALLBACK_MODEL = os.environ.get("AI_FALLBACK_MODEL", "").strip()  # optional second model if the first stays overloaded
     AI_JSON_MODE = _bool("AI_JSON_MODE", "1")          # ask for response_format=json_object
     AI_IMAGE_MAX_SIDE = _int("AI_IMAGE_MAX_SIDE", 1600)  # images are downscaled again before sending
     AI_BATCH_SIZE = _int("AI_BATCH_SIZE", 4)           # images per provider call (fewer calls = cheaper)
@@ -79,6 +92,10 @@ class Config:
     AUTH_RATE_WINDOW_SEC = _int("AUTH_RATE_WINDOW_SEC", 60)
     GENERATE_RATE_LIMIT = _int("GENERATE_RATE_LIMIT", 5)
     GENERATE_RATE_WINDOW_SEC = _int("GENERATE_RATE_WINDOW_SEC", 3600)
+
+    # Who may create accounts. The very first account can always be created; after that, set
+    # ALLOW_REGISTRATION=0 to stop anyone else on your network from signing up.
+    ALLOW_REGISTRATION = _bool("ALLOW_REGISTRATION", "1")
 
     # Password policy
     MIN_PASSWORD_LENGTH = 8

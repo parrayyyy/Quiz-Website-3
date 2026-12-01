@@ -26,7 +26,7 @@ from tests.fake_provider import FakeProvider, n_images  # noqa: E402
 
 KEY = "sk-test-SECRET-123"
 fake = FakeProvider().start()
-app = create_app({"AI_API_KEY": KEY, "AI_API_BASE_URL": fake.url, "AI_MODEL": "fake-vision-1",
+app = create_app({"AI_RETRY_DELAY_SEC": 0, "AI_API_KEY": KEY, "AI_API_BASE_URL": fake.url, "AI_MODEL": "fake-vision-1",
                   "AI_TIMEOUT_SEC": 2, "MAX_FILES_PER_ZONE": 10, "ANALYZE_RATE_LIMIT": 1000})
 with app.app_context():
     db.create_all()
@@ -292,12 +292,23 @@ check("E6. 3 bad outputs in a row -> 502 'couldn't read', exactly 3 calls (1 + 2
 for code, text, want_status, want_in in [(401, "Incorrect API key provided: sk-test-SECRET-123", 502, "API key"),
                                          (429, "quota exceeded", 503, "rate limit or quota"),
                                          (404, "model not found", 502, "AI_MODEL"),
-                                         (500, "boom", 502, "internal error"),
+                                         (500, "boom", 502, "overloaded"),
                                          (413, "too big", 502, "too large")]:
     r = analyze(frank, script=[("status", code, text)])
     body_txt = r.get_data(as_text=True)
     check(f"E7. provider HTTP {code} -> {want_status} with helpful message, 1 call, key not echoed",
-          r.status_code == want_status and want_in in r.get_json()["error"]["message"] and len(fake.calls) == 1 and KEY not in body_txt, r.get_json()["error"]["message"][:60])
+          r.status_code == want_status and want_in in r.get_json()["error"]["message"] and len(fake.calls) == (4 if code == 500 else 1) and KEY not in body_txt, r.get_json()["error"]["message"][:60])
+
+# overloaded provider (503) is retried with a pause; quota (429) is not
+r = analyze(frank, script=[("status", 503, "model overloaded"), ("status", 503, "model overloaded"), syl(SYL_TOPICS)])
+check("E7b. 503, 503, then OK -> succeeds after 3 calls", r.status_code == 201 and len(fake.calls) == 3, r.get_data(as_text=True)[:80])
+r = analyze(frank, script=[("status", 503, "x")] * 4)
+check("E7c. 503 four times -> 502 'overloaded' after 1 + 3 calls", r.status_code == 502 and "overloaded" in r.get_json()["error"]["message"] and len(fake.calls) == 4)
+app.config["AI_FALLBACK_MODEL"] = "fallback-model"
+r = analyze(frank, script=[("status", 503, "x")] * 4 + [syl(SYL_TOPICS)])
+check("E7d. still 503 -> fallback model tried once and used", r.status_code == 201 and len(fake.calls) == 5
+      and fake.calls[-1]["body"]["model"] == "fallback-model" and fake.calls[0]["body"]["model"] == "fake-vision-1")
+app.config["AI_FALLBACK_MODEL"] = ""
 
 r = analyze(frank, script=[("status", 400, "response_format is not supported"), syl(SYL_TOPICS)])
 check("E8. provider rejects JSON mode -> retried once WITHOUT response_format",

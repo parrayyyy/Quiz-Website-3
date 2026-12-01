@@ -2,9 +2,10 @@
 {% block title %}Review topics{% endblock %}
 {% block content %}
 <div id="analysis-root" data-analysis-id="{{ analysis_id }}">
-  <h1>Review detected topics</h1>
-  <p class="muted">This is what the AI found in your images. <strong>Check it before continuing</strong>: untick topics
-    you don't want and fix any names that were misread. Nothing is saved until you press <em>Save topics</em>.</p>
+  <header class="page-head">
+    <h1>Review detected topics</h1>
+    <p class="muted">Untick what you don't want and fix misread names. Nothing is saved until you press <em>Save topics</em>.</p>
+  </header>
 
   <p id="analysis-loading" class="muted" role="status">Loading…</p>
   <div id="analysis-error" class="alert alert-error" role="alert" hidden></div>
@@ -39,8 +40,7 @@
   </section>
 
   <section class="card next-card">
-    <h2>Next step</h2>
-    <p class="muted" id="next-hint">Save your topics first, then choose the difficulty and number of questions.</p>
+    <p class="muted" id="next-hint">Save your topics first, then choose difficulty and number of questions.</p>
     <a class="btn btn-primary" id="configure-link" href="{{ url_for('quizzes.new_page', analysis_id=analysis_id) }}" hidden>Create a quiz from these topics</a>
   </section>
 </div>

@@ -106,24 +106,24 @@ d = alice.get(f"/api/attempts/{AID}").get_json()
 t = {x["name"]: x for x in d["topics"]}
 check("B1. score 8/12 comes back", d["score"] == 8 and d["total"] == 12)
 check("B2. Stacks 4/4 -> 100% strong", (t["Stacks"]["accuracy"], t["Stacks"]["status"]) == (100.0, "strong"))
-check("B3. Queues 3 right + 1 blank, blank counts as wrong -> 75% strong", (t["Queues"]["accuracy"], t["Queues"]["status"], t["Queues"]["unanswered"]) == (75.0, "strong", 1), t["Queues"])
-check("B4. Sorting 1 right, 2 wrong, 1 blank -> 25% weak", (t["Sorting"]["accuracy"], t["Sorting"]["status"], t["Sorting"]["wrong"], t["Sorting"]["unanswered"]) == (25.0, "weak", 2, 1), t["Sorting"])
+check("B3. default: blanks are NOT counted as wrong. Queues 3 right + 1 blank -> 3/3 = 100% strong, blank still reported", (t["Queues"]["accuracy"], t["Queues"]["status"], t["Queues"]["unanswered"], t["Queues"]["counted"]) == (100.0, "strong", 1, 3), t["Queues"])
+check("B4. default: Sorting 1 right, 2 wrong, 1 blank -> 1/3 = 33.3% weak", (t["Sorting"]["accuracy"], t["Sorting"]["status"], t["Sorting"]["wrong"], t["Sorting"]["unanswered"]) == (33.3, "weak", 2, 1), t["Sorting"])
 check("B5. weakest topic listed first", [x["name"] for x in d["topics"]][0] == "Sorting")
 check("B6. thresholds reported for the legend", d["thresholds"] == {"strong": 75, "average": 50})
 check("B7. focus list is exactly the weak/average topics, with concepts (new and old storage formats)",
       [f["name"] for f in d["focus"]] == ["Sorting"] and d["focus"][0]["concepts"] == ["stability", "O(n log n)"], d["focus"])
-d2 = alice.get(f"/api/attempts/{AID}?count_unanswered_as_wrong=0").get_json()
+d2 = alice.get(f"/api/attempts/{AID}?count_unanswered_as_wrong=1").get_json()
 t2 = {x["name"]: x for x in d2["topics"]}
-check("B8. flag off: Queues 3/3 = 100%, Sorting 1/3 = 33.3% weak", t2["Queues"]["accuracy"] == 100.0 and t2["Sorting"]["accuracy"] == 33.3 and not d2["count_unanswered_as_wrong"], (t2["Queues"]["accuracy"], t2["Sorting"]["accuracy"]))
-check("B9. flag spellings: false / off / no / 0 all turn it off, anything else leaves it on",
-      all(not alice.get(f"/api/attempts/{AID}?count_unanswered_as_wrong={v}").get_json()["count_unanswered_as_wrong"] for v in ("false", "off", "no", "0", "FALSE"))
-      and alice.get(f"/api/attempts/{AID}?count_unanswered_as_wrong=banana").get_json()["count_unanswered_as_wrong"])
+check("B8. flag ON (the student's choice): Queues 3/4 = 75% strong, Sorting 1/4 = 25% weak", t2["Queues"]["accuracy"] == 75.0 and t2["Sorting"]["accuracy"] == 25.0 and d2["count_unanswered_as_wrong"] and not d["count_unanswered_as_wrong"], (t2["Queues"]["accuracy"], t2["Sorting"]["accuracy"]))
+check("B9. flag spellings: 1/true/yes/on/TRUE turn it on; 0, false, banana and empty leave it off",
+      all(alice.get(f"/api/attempts/{AID}?count_unanswered_as_wrong={v}").get_json()["count_unanswered_as_wrong"] for v in ("1", "true", "yes", "on", "TRUE"))
+      and not any(alice.get(f"/api/attempts/{AID}?count_unanswered_as_wrong={v}").get_json()["count_unanswered_as_wrong"] for v in ("0", "false", "banana", "")))
 check("B10. the flag changes the analysis but never the stored score", d2["score"] == d["score"] == 8)
-check("B11. overall accuracy: 8/12 with blanks wrong (66.7%)", d["overall"]["accuracy"] == 66.7 and d["overall"]["unanswered"] == 2, d["overall"])
+check("B11. overall accuracy: 8 correct of 10 answered = 80% by default; 8 of 12 = 66.7% when blanks count", d["overall"]["accuracy"] == 80.0 and d["overall"]["unanswered"] == 2 and d2["overall"]["accuracy"] == 66.7, (d["overall"], d2["overall"]))
 check("B12. review items carry topic + unit", all(q["topic"] and q["unit"] for q in d["questions"]) and len(d["questions"]) == 12)
 
 app.config["STRONG_THRESHOLD"], app.config["AVERAGE_THRESHOLD"] = 0.60, 0.20
-d3 = alice.get(f"/api/attempts/{AID}").get_json()
+d3 = alice.get(f"/api/attempts/{AID}?count_unanswered_as_wrong=1").get_json()
 t3 = {x["name"]: x["status"] for x in d3["topics"]}
 check("B13. thresholds come from config: at 60/20, Sorting (25%) becomes Average; legend follows",
       t3["Sorting"] == "average" and d3["thresholds"] == {"strong": 60, "average": 20}, t3)
@@ -138,10 +138,12 @@ d4 = alice.get(f"/api/attempts/{r.get_json()['attempt_id']}").get_json()
 check("B16. all correct: every topic strong, focus list empty", {x["status"] for x in d4["topics"]} == {"strong"} and d4["focus"] == [])
 r = alice.post(f"/api/quizzes/{QID}/attempts", json={"answers": {}}, headers={"X-CSRFToken": token(alice)})
 aid0 = r.get_json()["attempt_id"]
-d5 = alice.get(f"/api/attempts/{aid0}").get_json()
-d6 = alice.get(f"/api/attempts/{aid0}?count_unanswered_as_wrong=0").get_json()
-check("B17. nothing answered: all weak at 0% (blanks wrong)", {x["status"] for x in d5["topics"]} == {"weak"} and d5["overall"]["accuracy"] == 0.0)
-check("B18. nothing answered + blanks left out: 'no data', no crash, empty focus", {x["status"] for x in d6["topics"]} == {"none"} and d6["focus"] == [] and d6["overall"]["accuracy"] is None)
+d5 = alice.get(f"/api/attempts/{aid0}?count_unanswered_as_wrong=1").get_json()
+d6 = alice.get(f"/api/attempts/{aid0}").get_json()
+check("B17. nothing answered + blanks counted: all weak at 0%", {x["status"] for x in d5["topics"]} == {"weak"} and d5["overall"]["accuracy"] == 0.0)
+check("B18. nothing answered, default (blanks left out): 'no data', no crash, empty focus list, accuracy n/a", {x["status"] for x in d6["topics"]} == {"none"} and d6["focus"] == [] and d6["overall"]["accuracy"] is None)
+t_att = {x["name"]: x for x in d6["topics"]}
+check("B18b. the 'attempted' figure (correct + wrong) is 0 and unanswered is 4 for every topic", all(x["correct"] + x["wrong"] == 0 and x["unanswered"] == 4 for x in d6["topics"]))
 check("B19. result page loads and ships Chart.js locally (no CDN)",
       alice.get(f"/attempts/{AID}").status_code == 200 and "js/vendor/chart.umd.js" in alice.get(f"/attempts/{AID}").get_data(as_text=True)
       and "cdn" not in alice.get(f"/attempts/{AID}").get_data(as_text=True).lower())

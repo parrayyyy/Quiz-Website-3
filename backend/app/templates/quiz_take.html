@@ -18,6 +18,7 @@
   </section>
 
   <div id="quiz-ui" class="quiz-layout" hidden>
+    <h1 class="sr-only" id="quiz-title-sr">Quiz in progress</h1>
     <section class="card quiz-main">
       <div class="quiz-top">
         <span id="q-pos" class="muted"></span>
@@ -44,7 +45,7 @@
   <dialog id="confirm-dialog" aria-labelledby="confirm-title">
     <h2 id="confirm-title">Submit quiz?</h2>
     <p id="confirm-text"></p>
-    <label class="choice"><input type="checkbox" id="confirm-unanswered" checked> Count unanswered questions as wrong
+    <label class="choice"><input type="checkbox" id="confirm-unanswered"> Count unanswered questions as wrong
       <span class="muted small">(adds them to your Revisit list)</span></label>
     <div class="actions">
       <button type="button" class="btn btn-secondary" id="confirm-cancel">Keep working</button>

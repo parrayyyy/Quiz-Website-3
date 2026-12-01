@@ -1,18 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
-<section class="card auth-card">
-  <h1>Sign in</h1>
-  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
-  <form method="post" action="{{ url_for('auth.login') }}" novalidate>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="email" required value="{{ email or '' }}">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required>
-    <button class="btn btn-primary" type="submit">Sign in</button>
-  </form>
-  <p class="muted">No account? <a href="{{ url_for('auth.register') }}">Create one</a></p>
-</section>
+<div class="auth-split">
+  <section class="auth-hero" aria-label="Quizzz">
+    <p class="wordmark" aria-hidden="true">Quizzz</p>
+    <p class="tagline">Turn your syllabus into quizzes. Find what to revise.</p>
+  </section>
+  <div class="auth-panel">
+    <section class="card auth-card">
+      <h1>Sign in</h1>
+      {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required value="{{ email or '' }}">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="btn btn-primary" type="submit">Sign in</button>
+      </form>
+      {% if registration_open %}<p class="muted auth-foot">New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>{% endif %}
+    </section>
+  </div>
+</div>
 {% endblock %}
